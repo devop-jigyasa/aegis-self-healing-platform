@@ -5,6 +5,7 @@ to synthesize human-readable Root Cause Analysis (RCA) post-mortems.
 """
 
 import time
+import uuid
 from typing import Dict, Any, List
 
 
@@ -23,8 +24,8 @@ class AIOpsDiagnosticEngine:
         mttr_seconds: float,
     ) -> Dict[str, Any]:
         """Synthesizes a structured incident post-mortem."""
-        incident_id = f"INC-{int(time.time())}"
-        
+        incident_id = f"INC-{uuid.uuid4().hex[:8].upper()}"
+
         # Analyze log signatures
         detected_signatures: List[str] = []
         if "MemoryError" in logs or "OOMKilled" in alert_name:
@@ -50,10 +51,10 @@ class AIOpsDiagnosticEngine:
             recommendations.insert(0, "Configure pod termination grace period and ensure graceful SIGTERM handling.")
 
         report_markdown = f"""# SRE Incident Post-Mortem: {incident_id}
-**Alert Triggered:** `{alert_name}`  
-**Affected Resource:** `{namespace}/{resource_name}`  
-**Mean Time to Recovery (MTTR):** `{round(mttr_seconds, 2)}s`  
-**Autonomous Action Executed:** `{remediation_action}`  
+**Alert Triggered:** `{alert_name}`
+**Affected Resource:** `{namespace}/{resource_name}`
+**Mean Time to Recovery (MTTR):** `{round(mttr_seconds, 2)}s`
+**Autonomous Action Executed:** `{remediation_action}`
 
 ---
 
@@ -71,7 +72,7 @@ class AIOpsDiagnosticEngine:
 
 ### 3. Tail Logs Sample
 ```text
-{logs[-500:] if logs else "No stderr logs captured prior to termination"}
+{logs[-500:] if logs else "No logs available"}
 ```
 
 ### 4. Preventive Recommendations

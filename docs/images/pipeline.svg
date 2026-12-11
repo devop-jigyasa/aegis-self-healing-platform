@@ -132,9 +132,9 @@
 
     <text x="14" y="58" class="step-name">K8s Validation</text>
     <line x1="14" y1="66" x2="151" y2="66" stroke="#334155" stroke-width="1"/>
-    <text x="14" y="90" class="step-detail">• Manifest Schema</text>
-    <text x="14" y="112" class="step-detail">• RBAC Principle</text>
-    <text x="14" y="134" class="step-detail">• Controller Lint</text>
+    <text x="14" y="90" class="step-detail">• Kustomize Build</text>
+    <text x="14" y="112" class="step-detail">• YAML Validation</text>
+    <text x="14" y="134" class="step-detail">• Pytest (17 Tests)</text>
     <text x="14" y="154" class="tech-pill" fill="#38bdf8">tool: kubectl</text>
   </g>
 
@@ -194,7 +194,7 @@
     <g transform="translate(710, 52)">
       <text x="0" y="18" font-family="-apple-system, sans-serif" font-weight="700" font-size="15" fill="#f8fafc">⚡ Continuous Delivery</text>
       <text x="0" y="44" class="step-detail">• Automated rolling cloud release</text>
-      <text x="0" y="66" class="step-detail">• Active /healthz verification gate</text>
+      <text x="0" y="66" class="step-detail">• Live health &amp; readiness probes</text>
       <text x="0" y="88" class="step-detail">• Zero-downtime rolling update</text>
       <text x="0" y="114" class="tech-pill" fill="#00f2fe">Target: 24/7 Live Cloud Preview</text>
     </g>

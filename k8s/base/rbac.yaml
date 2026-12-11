@@ -3,6 +3,9 @@ kind: ServiceAccount
 metadata:
   name: aegis-controller-sa
   namespace: aegis-system
+  annotations:
+    # Replace ACCOUNT_ID with output from: terraform output -raw controller_irsa_role_arn
+    eks.amazonaws.com/role-arn: "arn:aws:iam::ACCOUNT_ID:role/aegis-controller-irsa-role"
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -11,10 +14,10 @@ metadata:
 rules:
   - apiGroups: ["apps"]
     resources: ["deployments"]
-    verbs: ["get", "list", "watch", "patch", "update"]
+    verbs: ["get", "list", "watch", "patch"]
   - apiGroups: [""]
     resources: ["pods"]
-    verbs: ["get", "list", "watch", "delete"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: [""]
     resources: ["pods/log", "events"]
     verbs: ["get", "list", "watch"]

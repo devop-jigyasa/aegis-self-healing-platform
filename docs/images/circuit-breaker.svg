@@ -54,7 +54,7 @@
     <rect x="455" y="0" width="145" height="26" rx="13" fill="none" stroke="#f59e0b" stroke-width="1.2"/>
     <text x="527" y="17" class="badge-label" text-anchor="middle" fill="#fbbf24">⏳ 25s COOLDOWN</text>
 
-    <text x="0" y="58" class="cb-title">DISTRIBUTED SRE CIRCUIT BREAKER ENGINE</text>
+    <text x="0" y="58" class="cb-title">SRE CIRCUIT BREAKER ENGINE</text>
     <text x="0" y="78" class="cb-subtitle">FINITE-STATE AUTOMATON PREVENTING CASCADING REMEDIATION FLAPPING &amp; RESTART LOOPS</text>
     
     <line x1="0" y1="90" x2="1000" y2="90" stroke="#334155" stroke-width="1.5"/>
@@ -75,7 +75,7 @@
 
     <text x="16" y="94" class="card-txt">✔ Prometheus alert intercepted</text>
     <text x="16" y="116" class="card-txt">✔ Rolling rollout / memory patched</text>
-    <text x="16" y="138" class="card-txt">✔ Active polling validates HTTP 200</text>
+    <text x="16" y="138" class="card-txt">✔ Polls Deployment rollout status</text>
     
     <rect x="16" y="158" width="268" height="32" rx="6" fill="#10b981" opacity="0.15"/>
     <text x="150" y="179" class="code-pill" text-anchor="middle" fill="#34d399">Status: Remediations Approved</text>
@@ -128,8 +128,8 @@
     <line x1="16" y1="72" x2="284" y2="72" stroke="#334155" stroke-width="1"/>
 
     <text x="16" y="94" class="card-txt">🛑 Halts automated rolling restarts</text>
-    <text x="16" y="116" class="card-txt">📑 Correlates pod logs &amp; outputs RCA</text>
-    <text x="16" y="138" class="card-txt">🚨 Dispatches on-call alert webhook</text>
+    <text x="16" y="116" class="card-txt">⏳ Enforces cooldown / window lock</text>
+    <text x="16" y="138" class="card-txt">🛡️ Prevents control-plane saturation</text>
 
     <rect x="16" y="158" width="268" height="32" rx="6" fill="#ef4444" opacity="0.15"/>
     <text x="150" y="179" class="code-pill" text-anchor="middle" fill="#f87171">Status: Action Blocked (Safe)</text>
@@ -144,7 +144,7 @@
       <circle cx="10" cy="12" r="7" fill="#10b981"/>
       <text x="26" y="17" class="card-head" font-size="14.5" fill="#34d399">CLOSED (Nominal)</text>
       <text x="26" y="40" class="card-txt">Automated self-healing active.</text>
-      <text x="26" y="60" class="card-txt">Sub-25s MTTR verified via probes.</text>
+      <text x="26" y="60" class="card-txt">Rollout verified via Deployment status.</text>
       <text x="26" y="80" class="code-pill" fill="#10b981">Actions: Allowed (Window &lt; 3)</text>
     </g>
 
@@ -155,8 +155,8 @@
       <circle cx="10" cy="12" r="7" fill="#ef4444"/>
       <text x="26" y="17" class="card-head" font-size="14.5" fill="#f87171">OPEN (Tripped)</text>
       <text x="26" y="40" class="card-txt">Anti-flapping guardrail engaged.</text>
-      <text x="26" y="60" class="card-txt">Prevents cluster control plane starvation.</text>
-      <text x="26" y="80" class="code-pill" fill="#f87171">Actions: Blocked (Escalated to On-Call)</text>
+      <text x="26" y="60" class="card-txt">Prevents cluster control plane saturation.</text>
+      <text x="26" y="80" class="code-pill" fill="#f87171">Actions: Blocked (Cooldown / Window Lock)</text>
     </g>
 
     <line x1="670" y1="16" x2="670" y2="94" stroke="#334155" stroke-width="1"/>
@@ -166,8 +166,8 @@
       <circle cx="10" cy="12" r="7" fill="#f59e0b"/>
       <text x="26" y="17" class="card-head" font-size="14.5" fill="#fbbf24">HALF-OPEN (Recovery)</text>
       <text x="26" y="40" class="card-txt">Cooldown elapsed. Single canary test.</text>
-      <text x="26" y="60" class="card-txt">Auto-resets to CLOSED when probes pass.</text>
-      <text x="26" y="80" class="code-pill" fill="#fbbf24">Transition: Canary Test ➔ CLOSED</text>
+      <text x="26" y="60" class="card-txt">Auto-resets to CLOSED when rollout passes.</text>
+      <text x="26" y="80" class="code-pill" fill="#fbbf24">Transition: Pass ➔ CLOSED | Fail ➔ OPEN</text>
     </g>
   </g>
 </svg>
