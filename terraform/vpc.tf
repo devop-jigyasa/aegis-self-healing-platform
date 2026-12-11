@@ -23,11 +23,10 @@ resource "aws_internet_gateway" "igw" {
 
 # Public Subnets (for Ingress / ALBs)
 resource "aws_subnet" "public" {
-  count                   = 2
-  vpc_id                  = aws_vpc.aegis_vpc.id
-  cidr_block              = cidrsubnet(var.vpc_cidr, 4, count.index)
-  availability_zone       = data.aws_availability_zones.available.names[count.index]
-  map_public_ip_on_launch = true
+  count             = 2
+  vpc_id            = aws_vpc.aegis_vpc.id
+  cidr_block        = cidrsubnet(var.vpc_cidr, 4, count.index)
+  availability_zone = data.aws_availability_zones.available.names[count.index]
 
   tags = {
     Name                                        = "aegis-public-${count.index}"

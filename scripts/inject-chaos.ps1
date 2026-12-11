@@ -1,5 +1,6 @@
 # AEGIS Chaos Injection CLI
 param (
+    [Alias("Scenario", "S")]
     [string]$Type = "menu"
 )
 
@@ -20,11 +21,31 @@ function Show-Menu {
     return $choice
 }
 
+function Resolve-ChaosSecret {
+    if ($env:CHAOS_SECRET) {
+        return $env:CHAOS_SECRET
+    }
+    if (Get-Command "kubectl" -ErrorAction SilentlyContinue) {
+        $b64 = kubectl get secret aegis-secrets -n production-apps -o jsonpath="{.data.CHAOS_SECRET}" 2>$null
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($b64)) {
+            return [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($b64.Trim()))
+        }
+    }
+    return $null
+}
+
 function Execute-Chaos($endpoint) {
+    $secret = Resolve-ChaosSecret
+    if ([string]::IsNullOrWhiteSpace($secret)) {
+        Write-Host "[ERROR] CHAOS_SECRET is not set and could not be read from Kubernetes secret 'aegis-secrets' in namespace 'production-apps'." -ForegroundColor Red
+        Write-Host "        Set `$env:CHAOS_SECRET or ensure kubectl is configured against the cluster." -ForegroundColor Yellow
+        exit 1
+    }
     $url = "http://localhost:8080/chaos/$endpoint"
-    Write-Host "Sending POST request to $url..." -ForegroundColor Cyan
+    Write-Host "Sending authenticated POST request to $url..." -ForegroundColor Cyan
     try {
-        $response = Invoke-RestMethod -Uri $url -Method Post
+        $headers = @{ "X-Chaos-Secret" = $secret }
+        $response = Invoke-RestMethod -Uri $url -Method Post -Headers $headers
         Write-Host "Response received:" -ForegroundColor Green
         $response | ConvertTo-Json -Depth 3 | Write-Host
     } catch {
@@ -32,13 +53,14 @@ function Execute-Chaos($endpoint) {
     }
 }
 
-switch ($Type) {
-    "oom"     { Execute-Chaos "oom?megabytes=120" }
-    "crash"   { Execute-Chaos "crash" }
-    "cpu"     { Execute-Chaos "cpu?duration_sec=15" }
-    "latency" { Execute-Chaos "latency?seconds=2.5" }
-    "errors"  { Execute-Chaos "errors?enable=true" }
-    "reset"   { Execute-Chaos "reset" }
+switch ($Type.ToLower()) {
+    "oom"       { Execute-Chaos "oom?megabytes=120" }
+    "crash"     { Execute-Chaos "crash" }
+    "crashloop" { Execute-Chaos "crash" }
+    "cpu"       { Execute-Chaos "cpu?duration_sec=15" }
+    "latency"   { Execute-Chaos "latency?seconds=2.5" }
+    "errors"    { Execute-Chaos "errors?enable=true" }
+    "reset"     { Execute-Chaos "reset" }
     default {
         $userChoice = Show-Menu
         switch ($userChoice) {

@@ -1,13 +1,91 @@
 // AEGIS Mission Control Client-Side Logic
 
 // Dynamically resolve API Base (supports both unified Render hosting and decoupled Vercel Edge frontend)
-const API_BASE = (window.location.hostname.includes("vercel.app") || window.location.hostname === "localhost") && window.location.port !== "8000"
-    ? (window.location.hostname === "localhost" ? "http://localhost:8000" : "https://aegis-self-healing-platform.onrender.com")
+const API_BASE = window.location.hostname.includes("vercel.app")
+    ? "https://aegis-self-healing-platform.onrender.com"
     : "";
 
 let activeIncidentsCount = 0;
 let lastKnownMem = 0;
 let startTime = Date.now();
+let chaosEnabled = true;
+let chaosAuthRequired = false;
+
+function setChaosButtonsDisabled(disabled) {
+    document.querySelectorAll('.chaos-btn').forEach(btn => {
+        btn.disabled = disabled;
+        btn.style.opacity = disabled ? '0.45' : '';
+        btn.style.cursor = disabled ? 'not-allowed' : '';
+    });
+}
+
+function promptChaosKey() {
+    const key = window.prompt('Enter X-Chaos-Secret to unlock chaos controls:');
+    if (key && key.trim()) {
+        sessionStorage.setItem('aegis_chaos_secret', key.trim());
+        updateChaosControlsUI();
+    }
+}
+
+function clearChaosKey() {
+    sessionStorage.removeItem('aegis_chaos_secret');
+    updateChaosControlsUI();
+}
+
+function updateChaosControlsUI() {
+    const chaosPanel = document.querySelector('.chaos-cockpit');
+    if (!chaosPanel) return;
+
+    const existingDisabled = document.getElementById('chaos-disabled-notice');
+    const existingAuth = document.getElementById('chaos-auth-notice');
+
+    if (!chaosEnabled) {
+        if (existingAuth) existingAuth.remove();
+        if (!existingDisabled) {
+            const notice = document.createElement('div');
+            notice.id = 'chaos-disabled-notice';
+            notice.style.cssText = 'background: rgba(255, 170, 0, 0.15); border: 1px solid #ffaa00; color: #ffaa00; padding: 8px 12px; border-radius: 4px; font-size: 0.8rem; margin-bottom: 12px;';
+            notice.innerText = 'Notice: Chaos simulation is disabled in this environment (CHAOS_ENABLED=false).';
+            chaosPanel.prepend(notice);
+        }
+        setChaosButtonsDisabled(true);
+        return;
+    }
+
+    if (existingDisabled) existingDisabled.remove();
+
+    if (chaosAuthRequired) {
+        const hasKey = Boolean(sessionStorage.getItem('aegis_chaos_secret'));
+        let authBar = existingAuth;
+        if (!authBar) {
+            authBar = document.createElement('div');
+            authBar.id = 'chaos-auth-notice';
+            authBar.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(0, 242, 254, 0.08); border: 1px solid rgba(0, 242, 254, 0.35); color: var(--text-primary); padding: 8px 12px; border-radius: 4px; font-size: 0.8rem; margin-bottom: 12px;';
+            chaosPanel.prepend(authBar);
+        }
+        if (hasKey) {
+            authBar.innerHTML = '<span>🔑 Chaos Auth Active (<code>X-Chaos-Secret</code> loaded)</span><button type="button" class="action-btn" onclick="clearChaosKey()">Lock</button>';
+            setChaosButtonsDisabled(false);
+        } else {
+            authBar.innerHTML = '<span>🔒 Chaos Auth Required (<code>X-Chaos-Secret</code>)</span><button type="button" class="action-btn" onclick="promptChaosKey()">Unlock Controls</button>';
+            setChaosButtonsDisabled(true);
+        }
+    } else {
+        if (existingAuth) existingAuth.remove();
+        setChaosButtonsDisabled(false);
+    }
+}
+
+// --- XSS Sanitization Helper ---
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
 
 // --- Format helpers ---
 function formatUptime(seconds) {
@@ -25,13 +103,14 @@ function getTimeString() {
 // --- Add event to SRE Timeline ---
 function addTimelineEvent(tag, tagClass, text) {
     const timeline = document.getElementById('timeline-list');
+    if (!timeline) return;
     const item = document.createElement('div');
     item.className = 'timeline-item';
     item.innerHTML = `
         <div class="time-marker mono">${getTimeString()}</div>
         <div class="time-content">
-            <span class="tag ${tagClass}">${tag}</span>
-            <p>${text}</p>
+            <span class="tag ${escapeHtml(tagClass)}">${escapeHtml(tag)}</span>
+            <p>${escapeHtml(text)}</p>
         </div>
     `;
     timeline.insertBefore(item, timeline.firstChild);
@@ -95,6 +174,11 @@ async function fetchTelemetry() {
             document.getElementById('incident-counter').style.color = 'var(--text-secondary)';
         }
 
+        // Check environment chaos & auth status
+        chaosEnabled = data.chaos_enabled !== false;
+        chaosAuthRequired = Boolean(data.chaos_auth_required);
+        updateChaosControlsUI();
+
     } catch (err) {
         document.getElementById('health-val').innerText = "OFFLINE";
         document.getElementById('health-val').className = "kpi-val text-crimson";
@@ -139,32 +223,60 @@ async function triggerChaos(type) {
             break;
     }
 
+    if (!chaosEnabled) {
+        addTimelineEvent('CHAOS_DISABLED', 'tag-alert', 'Chaos simulation is disabled in this environment (CHAOS_ENABLED=false).');
+        return;
+    }
+
+    const headers = {};
+    if (chaosAuthRequired) {
+        let key = sessionStorage.getItem('aegis_chaos_secret');
+        if (!key) {
+            key = window.prompt('Enter X-Chaos-Secret to authorize chaos injection:');
+            if (!key || !key.trim()) {
+                addTimelineEvent('AUTH_REQUIRED', 'tag-alert', 'Chaos action cancelled: X-Chaos-Secret is required.');
+                return;
+            }
+            key = key.trim();
+            sessionStorage.setItem('aegis_chaos_secret', key);
+            updateChaosControlsUI();
+        }
+        headers['X-Chaos-Secret'] = key;
+    }
+
     addTimelineEvent(eventTag, eventClass, eventMsg);
 
     try {
-        const res = await fetch(`${API_BASE}${url}`, { method: 'POST' });
-        const data = await res.json();
-        
-        // If crash was triggered, simulate autonomous detection in timeline
-        if (type === 'crash') {
-            setTimeout(() => {
-                addTimelineEvent('ALERT', 'tag-alert', 'Prometheus detected KubePodCrashLooping alert on aegis-core pod.');
-            }, 1200);
-            setTimeout(() => {
-                addTimelineEvent('REMEDIATION', 'tag-healing', 'AEGIS Autonomous Controller triggered pod rolling restart & verified recovery.');
-            }, 3000);
+        const res = await fetch(`${API_BASE}${url}`, {
+            method: 'POST',
+            headers
+        });
+
+        if (res.status === 403) {
+            const err = await res.json().catch(() => ({}));
+            addTimelineEvent('CHAOS_DISABLED', 'tag-alert', err.error || 'Chaos simulation disabled in production (403 Forbidden).');
+            return;
         }
+
+        if (res.status === 401) {
+            sessionStorage.removeItem('aegis_chaos_secret');
+            updateChaosControlsUI();
+            addTimelineEvent('AUTH_DENIED', 'tag-alert', 'Chaos simulation rejected: Invalid or missing X-Chaos-Secret (401 Unauthorized).');
+            return;
+        }
+
+        await res.json();
     } catch (err) {
         console.error('Chaos execution error:', err);
     }
 }
 
-// --- AIOps Post-Mortem Generator ---
+// --- AIOps Post-Mortem Generator (Demo Simulation) ---
 function generateAIMockReport() {
     const output = document.getElementById('aiops-content');
     output.innerHTML = `
         <div style="color: var(--violet); font-weight: 700; margin-bottom: 8px;">
-            ✦ AIOps Autonomous Incident Analysis [INC-${Math.floor(1000 + Math.random() * 9000)}]
+            ✦ AIOps Autonomous Incident Analysis [DEMO SIMULATION]
         </div>
         <p><strong>Incident Archetype:</strong> Memory Pressure / Pod Crash Loop</p>
         <p><strong>Correlated Signals:</strong> <code>aegis_process_memory_usage_mb &gt; 380MB</code>, <code>http_request_duration_seconds p99 &gt; 2.2s</code></p>
@@ -172,7 +284,7 @@ function generateAIMockReport() {
         <p><strong>Mean Time to Recovery (MTTR):</strong> <span class="mono text-cyan" style="font-weight:700;">21.4 seconds</span> (Status verified: <code>/healthz HTTP 200 OK</code>)</p>
         <pre class="mono">
 # Recommendation generated by AEGIS Intelligence:
-1. Promote memory limit from 256Mi to 512Mi in gitops/base/app-deployment.yaml
+1. Promote memory limit from 256Mi to 320Mi in k8s/base/app-deployment.yaml
 2. Ingress rate-limiting configured at 250 req/sec to prevent memory ballooning
 3. Circuit-breaker limit: 3 restarts / 10 mins (Safety status: Nominal)
         </pre>
@@ -180,6 +292,50 @@ function generateAIMockReport() {
     addTimelineEvent('AIOPS', 'tag-ai', 'AIOps generated root-cause diagnostic report & updated mitigation recommendations.');
 }
 
-// Start polling
+// Track seen incident IDs to avoid duplicate timeline events
+const seenIncidentIds = new Set();
+
+// Start polling live incident stream from controller
+async function fetchIncidents() {
+    try {
+        const res = await fetch(`${API_BASE}/api/incidents`);
+        if (!res.ok) return;
+        const incidents = await res.json();
+        if (incidents && incidents.length > 0) {
+            const latest = incidents[incidents.length - 1];
+            
+            // Update live MTTR display
+            const mttrEl = document.getElementById('mttr-val');
+            if (mttrEl && typeof latest.mttr_seconds === 'number') {
+                mttrEl.innerText = latest.mttr_seconds.toFixed(1);
+            }
+
+            // Stream new incidents into timeline
+            incidents.forEach(inc => {
+                if (inc.incident_id && !seenIncidentIds.has(inc.incident_id)) {
+                    seenIncidentIds.add(inc.incident_id);
+                    addTimelineEvent('ALERT', 'tag-alert', `Alertmanager fired ${inc.alert_name || 'incident'} on ${inc.resource || 'workload'}.`);
+                    addTimelineEvent('REMEDIATION', 'tag-healing', `AEGIS Controller executed ${inc.remediation_action || 'remediation'} (MTTR: ${inc.mttr_seconds || 0}s).`);
+                }
+            });
+
+            const output = document.getElementById('aiops-content');
+            if (output && !output.innerHTML.includes(escapeHtml(latest.incident_id))) {
+                output.innerHTML = `
+                    <div style="color: var(--violet); font-weight: 700; margin-bottom: 8px;">
+                        ✦ Live AIOps Incident Analysis [${escapeHtml(latest.incident_id)}]
+                    </div>
+                    <p><strong>Alert Triggered:</strong> <code>${escapeHtml(latest.alert_name)}</code></p>
+                    <p><strong>Resource:</strong> <code>${escapeHtml(latest.resource)}</code></p>
+                    <p><strong>Remediation Action:</strong> <code>${escapeHtml(latest.remediation_action)}</code></p>
+                    <p><strong>MTTR:</strong> <span class="mono text-cyan" style="font-weight:700;">${escapeHtml(latest.mttr_seconds)}s</span></p>
+                `;
+            }
+        }
+    } catch (e) {}
+}
+
 setInterval(fetchTelemetry, 1500);
 fetchTelemetry();
+setInterval(fetchIncidents, 3000);
+fetchIncidents();

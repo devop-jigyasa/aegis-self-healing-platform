@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.git/
+.github/
+.venv/
+venv/
+*.md
+tests/
+k8s/
+terraform/
+scripts/
+reports/
+docs/
+.env
+.env.*
