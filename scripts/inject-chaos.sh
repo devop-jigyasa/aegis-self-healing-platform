@@ -47,7 +47,7 @@ show_menu() {
     echo "=========================================================="
     read -rp "Select failure scenario (1-7): " choice
     case "$choice" in
-        1) execute_chaos "oom?megabytes=200" ;;
+        1) execute_chaos "oom?megabytes=240" ;;
         2) execute_chaos "crash" ;;
         3) execute_chaos "cpu?duration_sec=90" ;;
         4) execute_chaos "latency?seconds=2.5" ;;
@@ -59,7 +59,7 @@ show_menu() {
 }
 
 case "${SCENARIO,,}" in
-    oom)       execute_chaos "oom?megabytes=200" ;;
+    oom)       execute_chaos "oom?megabytes=240" ;;
     crash)     execute_chaos "crash" ;;
     crashloop) execute_chaos "crash" ;;
     cpu)       execute_chaos "cpu?duration_sec=90" ;;

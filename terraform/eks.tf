@@ -26,9 +26,9 @@ resource "aws_security_group" "cluster" {
   vpc_id      = aws_vpc.aegis_vpc.id
 
   egress {
-    description = "Allow control plane egress to VPC worker nodes"
+    description = "Allow control plane egress to VPC worker nodes (HTTPS, kubelet and pod ports)"
     from_port   = 443
-    to_port     = 443
+    to_port     = 65535
     protocol    = "tcp"
     cidr_blocks = [var.vpc_cidr]
   }
@@ -44,11 +44,11 @@ resource "aws_security_group" "node" {
   vpc_id      = aws_vpc.aegis_vpc.id
 
   egress {
-    description = "Allow worker node egress within VPC"
+    description = "Allow worker node egress (image pulls and AWS APIs via the NAT gateway)"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
-    cidr_blocks = [var.vpc_cidr]
+    cidr_blocks = ["0.0.0.0/0"]
   }
 
   tags = {
@@ -64,6 +64,26 @@ resource "aws_security_group_rule" "cluster_ingress_node_https" {
   protocol                 = "tcp"
   security_group_id        = aws_security_group.cluster.id
   source_security_group_id = aws_security_group.node.id
+}
+
+resource "aws_security_group_rule" "node_ingress_self" {
+  description       = "Allow worker nodes to talk to each other (pod-to-pod, CoreDNS)"
+  type              = "ingress"
+  from_port         = 0
+  to_port           = 0
+  protocol          = "-1"
+  security_group_id = aws_security_group.node.id
+  self              = true
+}
+
+resource "aws_security_group_rule" "node_ingress_cluster_kubelet" {
+  description              = "Allow control plane to reach kubelets and pods (logs, exec, webhooks)"
+  type                     = "ingress"
+  from_port                = 1025
+  to_port                  = 65535
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.node.id
+  source_security_group_id = aws_security_group.cluster.id
 }
 
 resource "aws_security_group_rule" "node_ingress_cluster_https" {

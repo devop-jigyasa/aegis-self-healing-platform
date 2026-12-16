@@ -49,7 +49,7 @@
 
     <rect x="155" y="0" width="140" height="26" rx="13" fill="#326CE5" opacity="0.15"/>
     <rect x="155" y="0" width="140" height="26" rx="13" fill="none" stroke="#326CE5" stroke-width="1.2"/>
-    <text x="225" y="17" class="badge-label" text-anchor="middle" fill="#93c5fd">☸️ KUBERNETES 1.29</text>
+    <text x="225" y="17" class="badge-label" text-anchor="middle" fill="#93c5fd">☸️ KUBERNETES</text>
 
     <rect x="305" y="0" width="150" height="26" rx="13" fill="#E6522C" opacity="0.15"/>
     <rect x="305" y="0" width="150" height="26" rx="13" fill="none" stroke="#E6522C" stroke-width="1.2"/>
@@ -154,9 +154,9 @@
       <rect width="339" height="135" rx="10" fill="url(#cardGrad)" stroke="#EF4444" stroke-width="1.5" filter="url(#cardShadow)"/>
       <text x="16" y="28" class="card-head">Alertmanager &amp; PromQL Rules</text>
       <text x="16" y="50" class="card-sub">5 Evaluated Production Incident Rules</text>
-      <text x="16" y="74" class="card-txt">• CrashLoopBackOff (&gt; 2 restarts in 5m)</text>
+      <text x="16" y="74" class="card-txt">• CrashLoopBackOff (&gt;= 1 restart in 5m)</text>
       <text x="16" y="96" class="card-txt">• OOMKilled Container Exit 137 Detection</text>
-      <text x="16" y="118" class="card-code" fill="#f87171">POST /webhook/alert ➔ AEGIS Core</text>
+      <text x="16" y="118" class="card-code" fill="#f87171">POST /webhook/alert ➔ Controller</text>
     </g>
   </g>
 
@@ -221,8 +221,8 @@
       <text x="14" y="28" class="card-head">AIOps Intelligence</text>
       <text x="14" y="48" class="card-sub">Root-Cause Analysis</text>
       <line x1="14" y1="58" x2="233" y2="58" stroke="#1e293b" stroke-width="1"/>
-      <text x="14" y="82" class="card-txt">• Tails pod stderr logs</text>
-      <text x="14" y="106" class="card-txt">• Correlates metric spikes</text>
+      <text x="14" y="82" class="card-txt">• Fetches container logs</text>
+      <text x="14" y="106" class="card-txt">• Signature-based root cause</text>
       <text x="14" y="130" class="card-txt">• Millisecond event timeline</text>
       <text x="14" y="154" class="card-txt">• Markdown post-mortem</text>
       <rect x="14" y="174" width="219" height="42" rx="6" fill="#8B5CF6" opacity="0.15"/>
