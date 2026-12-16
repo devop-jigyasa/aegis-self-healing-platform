@@ -100,7 +100,7 @@
 
     <text x="16" y="94" class="card-txt">1. Action Limit: &lt; 3 attempts in 10m</text>
     <text x="16" y="116" class="card-txt">2. Cooldown Guard: &gt;= 25s elapsed</text>
-    <text x="16" y="138" class="card-txt">3. Node Health: Stable control plane</text>
+    <text x="16" y="138" class="card-txt">3. State: CLOSED / OPEN / HALF_OPEN</text>
 
     <!-- Branch indicators -->
     <rect x="16" y="156" width="138" height="36" rx="6" fill="#10b981" opacity="0.15" stroke="#10b981" stroke-width="1"/>

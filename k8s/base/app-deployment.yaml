@@ -40,7 +40,6 @@ spec:
                 secretKeyRef:
                   name: aegis-secrets
                   key: CHAOS_SECRET
-                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -34,6 +34,10 @@ app = FastAPI(
 # --- State Management & Chaos Flags ---
 SERVICE_START_TIME = time.time()
 HOSTNAME = socket.gethostname()
+# One long-lived Process object for /api/status: psutil returns 0.0 on the first cpu_percent() call of a
+# new Process object, so it must be created (and primed) once at import time, not per request.
+_STATUS_PROCESS = psutil.Process(os.getpid())
+_STATUS_PROCESS.cpu_percent(interval=None)
 CHAOS_ENABLED = os.getenv("CHAOS_ENABLED", "true").lower() == "true"
 CHAOS_SECRET = os.getenv("CHAOS_SECRET")
 _memory_hog: List[bytearray] = []
@@ -250,7 +254,7 @@ def get_incidents():
 
 # --- Chaos Simulation Control Endpoints ---
 @app.post("/chaos/oom")
-def trigger_oom(megabytes: int = 200):
+def trigger_oom(megabytes: int = 240):
     chunk = bytearray(megabytes * 1024 * 1024)
     _memory_hog.append(chunk)
     _chaos_state["memory_leak_mb"] += megabytes
@@ -332,7 +336,7 @@ def get_status():
         "pid": os.getpid(),
         "uptime_seconds": round(time.time() - SERVICE_START_TIME, 1),
         "memory_mb": round(process.memory_info().rss / (1024 * 1024), 2),
-        "cpu_percent": round(process.cpu_percent(interval=None), 2),
+        "cpu_percent": round(_STATUS_PROCESS.cpu_percent(interval=None), 2),
         "chaos_state": _chaos_state,
         "chaos_enabled": CHAOS_ENABLED,
         "chaos_auth_required": bool(CHAOS_SECRET),

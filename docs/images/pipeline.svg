@@ -38,11 +38,11 @@
 
     <rect x="155" y="0" width="130" height="26" rx="13" fill="#10b981" opacity="0.2"/>
     <rect x="155" y="0" width="130" height="26" rx="13" fill="none" stroke="#10b981" stroke-width="1.5"/>
-    <text x="220" y="17" font-family="-apple-system, sans-serif" font-weight="700" font-size="11.5" fill="#34d399" text-anchor="middle">STATUS: PASSING</text>
+    <text x="220" y="17" font-family="-apple-system, sans-serif" font-weight="700" font-size="11.5" fill="#34d399" text-anchor="middle">CI ON PUSH / PR</text>
 
     <rect x="295" y="0" width="130" height="26" rx="13" fill="#8b5cf6" opacity="0.2"/>
     <rect x="295" y="0" width="130" height="26" rx="13" fill="none" stroke="#8b5cf6" stroke-width="1.5"/>
-    <text x="360" y="17" font-family="-apple-system, sans-serif" font-weight="700" font-size="11.5" fill="#c4b5fd" text-anchor="middle">5 GATED STAGES</text>
+    <text x="360" y="17" font-family="-apple-system, sans-serif" font-weight="700" font-size="11.5" fill="#c4b5fd" text-anchor="middle">3 CI JOBS</text>
 
     <text x="0" y="58" class="pipe-title">AEGIS DEVSECOPS CI/CD AUTOMATED PIPELINE</text>
     <text x="0" y="78" class="pipe-subtitle">AUTOMATED STATIC ANALYSIS, AQUA TRIVY SECURITY GATES &amp; CLOUD DELIVERY</text>
@@ -74,7 +74,7 @@
     <line x1="14" y1="66" x2="151" y2="66" stroke="#334155" stroke-width="1"/>
     <text x="14" y="90" class="step-detail">• Flake8 Linting</text>
     <text x="14" y="112" class="step-detail">• PEP8 Standard</text>
-    <text x="14" y="134" class="step-detail">• AST Validation</text>
+    <text x="14" y="134" class="step-detail">• Pytest (17 Tests)</text>
     <text x="14" y="154" class="tech-pill" fill="#38bdf8">tool: flake8</text>
   </g>
 
@@ -88,7 +88,7 @@
     <rect x="0" y="0" width="165" height="34" rx="10" fill="#1e293b" opacity="0.7"/>
     <text x="14" y="22" class="step-num" fill="#f87171">STAGE 02</text>
     <rect x="98" y="7" width="57" height="20" rx="4" fill="#10b981" opacity="0.2"/>
-    <text x="126" y="21" class="badge" text-anchor="middle">0 CVE</text>
+    <text x="126" y="21" class="badge" text-anchor="middle">GATE</text>
 
     <text x="14" y="58" class="step-name">Security Gate</text>
     <line x1="14" y1="66" x2="151" y2="66" stroke="#334155" stroke-width="1"/>
@@ -134,7 +134,7 @@
     <line x1="14" y1="66" x2="151" y2="66" stroke="#334155" stroke-width="1"/>
     <text x="14" y="90" class="step-detail">• Kustomize Build</text>
     <text x="14" y="112" class="step-detail">• YAML Validation</text>
-    <text x="14" y="134" class="step-detail">• Pytest (17 Tests)</text>
+    <text x="14" y="134" class="step-detail">• Offline, no cluster</text>
     <text x="14" y="154" class="tech-pill" fill="#38bdf8">tool: kubectl</text>
   </g>
 
@@ -146,7 +146,7 @@
   <g transform="translate(955, 112)">
     <rect width="85" height="165" rx="10" fill="url(#cardGrad2)" stroke="#10b981" stroke-width="2" filter="url(#shadow)"/>
     <rect x="0" y="0" width="85" height="34" rx="10" fill="#10b981" opacity="0.2"/>
-    <text x="42" y="22" class="step-num" fill="#34d399" text-anchor="middle">LIVE</text>
+    <text x="42" y="22" class="step-num" fill="#34d399" text-anchor="middle">HOSTED</text>
       <text x="42" y="66" class="step-name" font-size="13.5" text-anchor="middle" fill="#34d399">Deploy</text>
       <!-- Crisp Vector Rocket -->
       <g transform="translate(30, 76)">
@@ -157,7 +157,7 @@
         <polygon points="12,18 10,22 14,22" fill="#ef4444"/>
       </g>
       <text x="42" y="128" class="step-detail" font-size="11" font-weight="700" text-anchor="middle" fill="#f8fafc">Vercel + API</text>
-      <text x="42" y="148" class="badge" font-size="10.5" text-anchor="middle" fill="#34d399">ONLINE 24/7</text>
+      <text x="42" y="148" class="badge" font-size="10.5" text-anchor="middle" fill="#34d399">FREE TIER</text>
     </g>
 
   <!-- Bottom Highlights Banner (Spaced to avoid any horizontal text overlap) -->
@@ -193,10 +193,10 @@
     <!-- Column 3: Continuous Delivery (width: 300) -->
     <g transform="translate(710, 52)">
       <text x="0" y="18" font-family="-apple-system, sans-serif" font-weight="700" font-size="15" fill="#f8fafc">⚡ Continuous Delivery</text>
-      <text x="0" y="44" class="step-detail">• Automated rolling cloud release</text>
+      <text x="0" y="44" class="step-detail">• Git-connected Vercel/Render deploys</text>
       <text x="0" y="66" class="step-detail">• Live health &amp; readiness probes</text>
-      <text x="0" y="88" class="step-detail">• Zero-downtime rolling update</text>
-      <text x="0" y="114" class="tech-pill" fill="#00f2fe">Target: 24/7 Live Cloud Preview</text>
+      <text x="0" y="88" class="step-detail">• Rolling updates in Kubernetes</text>
+      <text x="0" y="114" class="tech-pill" fill="#00f2fe">Target: Free-tier cloud demo</text>
     </g>
   </g>
 </svg>

@@ -54,7 +54,7 @@ function Execute-Chaos($endpoint) {
 }
 
 switch ($Type.ToLower()) {
-    "oom"       { Execute-Chaos "oom?megabytes=200" }
+    "oom"       { Execute-Chaos "oom?megabytes=240" }
     "crash"     { Execute-Chaos "crash" }
     "crashloop" { Execute-Chaos "crash" }
     "cpu"       { Execute-Chaos "cpu?duration_sec=90" }
@@ -64,7 +64,7 @@ switch ($Type.ToLower()) {
     default {
         $userChoice = Show-Menu
         switch ($userChoice) {
-            "1" { Execute-Chaos "oom?megabytes=200" }
+            "1" { Execute-Chaos "oom?megabytes=240" }
             "2" { Execute-Chaos "crash" }
             "3" { Execute-Chaos "cpu?duration_sec=90" }
             "4" { Execute-Chaos "latency?seconds=2.5" }

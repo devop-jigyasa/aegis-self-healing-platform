@@ -37,7 +37,6 @@ spec:
                 secretKeyRef:
                   name: aegis-secrets
                   key: WEBHOOK_SECRET
-                  optional: true
           volumeMounts:
             - name: incident-data
               mountPath: /data

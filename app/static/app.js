@@ -198,8 +198,8 @@ async function triggerChaos(type) {
 
     switch(type) {
         case 'oom':
-            url = '/chaos/oom?megabytes=200';
-            eventMsg = 'Injected synthetic memory hog (+200MB). Simulating OOMKill pressure.';
+            url = '/chaos/oom?megabytes=240';
+            eventMsg = 'Injected synthetic memory hog (+240MB). Simulating OOMKill pressure.';
             break;
         case 'crash':
             url = '/chaos/crash';

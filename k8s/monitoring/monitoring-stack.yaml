@@ -230,6 +230,14 @@ data:
       group_interval: 10s
       repeat_interval: 1h
       receiver: 'aegis-remediation-webhook'
+    # An OOM kill also raises a container restart, so it would fire AegisPodCrashLooping too.
+    # Let the more specific OOMKilled alert win so the memory-limit patch is the action taken.
+    inhibit_rules:
+      - source_matchers:
+          - alertname = "AegisContainerOOMKilled"
+        target_matchers:
+          - alertname = "AegisPodCrashLooping"
+        equal: ['namespace', 'deployment']
     receivers:
       - name: 'aegis-remediation-webhook'
         webhook_configs:

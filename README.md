@@ -40,7 +40,7 @@ In standard production environments, native container restarts are blind:
 
 **AEGIS resolves this through closed-loop autonomous SRE automation:**
 
-* **Automated Closed-Loop Remediation:** Captures Prometheus alert webhooks, evaluates incident context against circuit breakers, executes targeted Kubernetes rolling rollouts or resource patches, and **automated remediation typically completes in tens of seconds in local tests**.
+* **Automated Closed-Loop Remediation:** Captures Prometheus alert webhooks, evaluates incident context against circuit breakers, executes targeted Kubernetes rolling rollouts or resource patches, and **verifies recovery by polling Deployment status** (the MTTR figures below are illustrative examples).
 * **Sliding-Window Circuit Breaker Guardrails:** Algorithmic sliding-window lock preventing flapping remediation loops from destabilizing cluster control planes.
 * **Local Zero-Cost Execution & AWS Reference Design:** Fully reproducible locally on **Docker Desktop & Kind** for `$0.00` (plus free-tier cloud demo hosting), with a **Terraform reference design for AWS (not applied or validated end-to-end)** covering VPC, EKS, and IRSA.
 * **Shift-Left DevSecOps Pipeline:** Automated GitHub Actions workflow enforcing Python static analysis (`flake8`), **Aqua Security Trivy** CVE & secret gates (`exit-code: 1` for `HIGH`/`CRITICAL`), and multi-stage non-root container sandboxing (`UID 10001` / `10002`).
@@ -96,10 +96,9 @@ flowchart TD
         Alertmanager ==>|JSON Alert Webhook| Webhook["Webhook Receiver (/webhook/alert)"]
         Webhook --> CircuitBreaker{"Circuit Breaker (Max 3 / 10m)"}
         CircuitBreaker -->|State: CLOSED (Safe)| K8sPatcher["Kubernetes API Patcher"]
-        CircuitBreaker -.->|State: TRIPPED (Halt)| RCA["AIOps Post-Mortem Generator"]
         K8sPatcher ==>|Rollout Restart / Memory Ceiling Patch| Workloads
         HealthPoller["Deployment Status Poller"] -.->|Poll Deployment status| Workloads
-        HealthPoller -->|Rollout Confirmed| RCA
+        HealthPoller -->|Rollout Confirmed| RCA["AIOps Post-Mortem Generator"]
     end
 
     subgraph MissionControl ["🖥️ 5. Mission Control UI & Telemetry Radar"]
@@ -135,7 +134,7 @@ aegis-self-healing-platform/
 │   │   ├── style.css              # Cyber-resilience dark mode theme
 │   │   └── app.js                 # Event stream polling & chaos triggers
 │   ├── main.py                    # FastAPI service exposing /healthz, /ready, /metrics, /chaos/*
-│   ├── Dockerfile                 # Hardened multi-stage build (appuser: UID 10001)
+│   ├── Dockerfile                 # Hardened multi-stage build (aegisuser: UID 10001)
 │   └── requirements.txt           # Production dependencies (FastAPI, Prometheus Client, psutil)
 ├── controller/                    # Autonomous SRE & AIOps Healing Engine
 │   ├── remediation_bot.py         # Alertmanager webhook listener & K8s rollout patcher
@@ -159,8 +158,7 @@ aegis-self-healing-platform/
 │   │   └── controller-deployment.yaml # Autonomous SRE daemon deployment
 │   └── monitoring/
 │       ├── monitoring-stack.yaml  # Standalone Prometheus, Alertmanager & kube-state-metrics
-│       ├── alert-rules.yaml       # 5 Production PromQL alerting rules (CrashLoop, OOM, Latency)
-│       └── alertmanager-config.yaml # Webhook routing configuration
+│       └── alert-rules.yaml       # 5 Production PromQL alerting rules (CrashLoop, OOM, CPU, Errors, Latency)
 ├── tests/                         # Automated Unit & Integration Test Suite (17 tests)
 │   ├── test_aiops.py              # AIOps RCA engine signature & uuid4 verification
 │   ├── test_app_endpoints.py      # FastAPI health, metrics, chaos auth & proxy tests
@@ -178,6 +176,10 @@ aegis-self-healing-platform/
 │   ├── cleanup.ps1 / .sh          # Safe zero-trace resource tear-down scripts
 │   └── kind-config.yaml           # Kind cluster spec with port-mappings (30080 -> 8080)
 ├── Makefile                       # Unified developer tasks (setup, test, lint, chaos)
+├── render.yaml                    # Render backend service (CHAOS_ENABLED=false)
+├── vercel.json                    # Vercel static-dashboard rewrite rules
+├── requirements.txt               # Combined app + controller dependencies (CI)
+├── .flake8                        # Lint configuration
 ├── reports/                       # Incident post-mortems & MTTR audit logs
 ├── .gitignore                     # Git tracking exclusions
 ├── LICENSE                        # MIT License
@@ -199,7 +201,7 @@ The `.github/workflows/ci.yml` pipeline triggers automatically on every push or 
 | Stage | Tooling | Scope | Security & Quality Gate |
 | :---: | :---: | :---: | :--- |
 | **1. Code Quality & Tests** | `flake8` & `pytest` | Python services & test suite | Enforces `flake8` syntax/style checks (`max-line-length 135`, extending ignore `E501,E203,W503`) and 17 `pytest` unit/integration tests |
-| **2. Security Gate** | `Aqua Security Trivy` | Source code & dependencies | Scans filesystem for CVEs, secrets & misconfigurations (`exit-code: 1` on `CRITICAL`/`HIGH`) |
+| **2. Security Gate** | `Aqua Security Trivy` | Source code & dependencies | Scans filesystem for CVEs & secrets (`exit-code: 1` on `CRITICAL`/`HIGH`) |
 | **3. Manifest Validation** | `kubectl kustomize` & `PyYAML` | Kubernetes manifests (`k8s/`) | `kustomize` build and YAML parse validation |
 | **4. Container Hardening** | `Docker Buildx` | Multi-stage image builds | Minimal attack surface, non-root execution (`UID 10001 / 10002`) |
 
@@ -245,6 +247,8 @@ Every failure archetype in AEGIS is monitored via PromQL, dispatched to the cont
 | **CPU Saturation** | `process_cpu_usage_percent > 75%` | Scales replicas by `+1` (up to `MAX_REPLICAS`, default `5`) | ~15s |
 | **HTTP 500 Cascade** | `rate(status="500") / rate(total) > 0.05` | Triggers rolling restart of the target Deployment (no traffic isolation or rollout undo) | ~12s |
 | **Latency SLO Breach** | `histogram_quantile(0.95, duration) > 1.5s` | Triggers rolling restart of the target Deployment (no traffic isolation or rollout undo) | ~16s |
+
+**Controller guardrails (environment variables):** `ALLOWED_DEPLOYMENTS` (default `aegis-core`; alerts for any other Deployment are rejected), `MAX_MEMORY_LIMIT_MI` (default `1024`), `MAX_REPLICAS` (default `5`).
 
 ### Sliding-Window Circuit Breaker Engine
 
@@ -300,6 +304,8 @@ stateDiagram-v2
 
 ## ☁️ Infrastructure as Code (Terraform Reference Design)
 
+The IRSA ServiceAccount annotation in `k8s/base/rbac.yaml` contains an `ACCOUNT_ID` placeholder; it is only meaningful on EKS and is harmless on Kind.
+
 `terraform validate` is free and runs offline; `terraform plan` requires AWS credentials (and `terraform apply` incurs AWS charges):
 
 ```bash
@@ -316,7 +322,7 @@ terraform validate
 terraform plan -var='cluster_endpoint_public_access_cidrs=["203.0.113.10/32"]'
 ```
 
-> **Enterprise Architecture & Cost Trade-Offs:** Deploys a Multi-AZ VPC (2 Public, 2 Private Subnets across Multi-AZ), an Amazon EKS v1.32 cluster with Managed Node Groups (via Launch Template + dedicated node security group), S3 + DynamoDB remote state locking, and IAM Roles for Service Accounts (IRSA) wired to `aegis-controller-sa`. For cost optimization, the VPC provisions a **single NAT Gateway** rather than per-AZ NAT Gateways (trading single-AZ egress redundancy for lower hourly NAT costs). Public EKS API access is disabled by default (`cluster_endpoint_public_access_cidrs = []`) until explicitly allowlisted with public routable CIDRs.
+> **Enterprise Architecture & Cost Trade-Offs:** Deploys a Multi-AZ VPC (2 Public, 2 Private Subnets across Multi-AZ), an Amazon EKS v1.32 cluster with Managed Node Groups (via Launch Template + dedicated node security group), S3 + DynamoDB remote state locking (bucket and lock table are supplied at `terraform init -backend-config=...` time; none is hard-coded), and IAM Roles for Service Accounts (IRSA) wired to `aegis-controller-sa`. For cost optimization, the VPC provisions a **single NAT Gateway** rather than per-AZ NAT Gateways (trading single-AZ egress redundancy for lower hourly NAT costs). Public EKS API access is disabled by default (`cluster_endpoint_public_access_cidrs = []`) until explicitly allowlisted with public routable CIDRs.
 
 ---
 
@@ -380,6 +386,12 @@ bash scripts/inject-chaos.sh crash
 # or: make chaos-oom / make chaos-crash
 ```
 
+**Demo notes (what to expect):**
+* **OOM:** one injection allocates 240 MiB against the 256Mi limit. The `OOMKilled` alert suppresses the `CrashLooping` alert it also causes (Alertmanager inhibit rule), so the controller patches the memory limit (+25%).
+* **HTTP 500 and latency** are measured on `/api/work`, which the dashboard polls every 2 seconds, so **keep the dashboard open** (or run `while true; do curl -s localhost:8080/api/work >/dev/null; sleep 1; done`). The latency alert uses a 5-minute p95, so allow 2-3 minutes.
+* **CPU:** the controller adds one replica. The pod that is burning keeps burning until the 90-second burn ends, and replicas are never scaled back down automatically (`kubectl scale deployment aegis-core -n production-apps --replicas=2` to restore).
+* **Chaos state lives in a single pod.** Requests are load-balanced across replicas, so the dashboard may show different pods' state from one refresh to the next.
+
 #### 4. Clean Teardown
 ```bash
 # Windows (PowerShell):
@@ -415,6 +427,7 @@ export CHAOS_SECRET="$(openssl rand -hex 24)"
 ```
 
 * **`WEBHOOK_SECRET`:** Mounted into Alertmanager at `/etc/alertmanager/secrets/webhook-secret` (via `credentials_file`) and injected into `aegis-controller`. The controller fails closed (`401`) if missing or mismatched using `hmac.compare_digest`.
+* Both Secrets are **required**: if `aegis-secrets` is missing, the pods stay in `CreateContainerConfigError` instead of silently running unauthenticated. `setup-cluster.sh/.ps1` create it before the Deployments.
 * **`CHAOS_SECRET`:** Injected into `aegis-core` to guard `/chaos/*` endpoints. `inject-chaos.sh` and `inject-chaos.ps1` read it from `$CHAOS_SECRET` or `kubectl get secret aegis-secrets -n production-apps` (with no hardcoded fallback). In the browser dashboard, when `chaos_auth_required` is `true`, chaos controls are locked until the user supplies the key.
 
 ---
