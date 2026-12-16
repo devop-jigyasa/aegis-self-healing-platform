@@ -12,7 +12,7 @@ data:
       - name: aegis_sre_alerts
         rules:
           - alert: AegisPodCrashLooping
-            expr: increase(kube_pod_container_status_restarts_total{namespace="production-apps"}[5m]) >= 1
+            expr: (increase(kube_pod_container_status_restarts_total{namespace="production-apps"}[5m]) >= 1) and on(pod, container) (kube_pod_container_status_last_terminated_reason{reason!="OOMKilled",namespace="production-apps"} == 1)
             for: 0s
             labels:
               severity: critical

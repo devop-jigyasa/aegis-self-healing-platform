@@ -53,16 +53,16 @@ spec:
               name: webhook
           resources:
             requests:
-              cpu: "30m"
-              memory: "64Mi"
-            limits:
-              cpu: "150m"
+              cpu: "50m"
               memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
           livenessProbe:
             httpGet:
               path: /healthz
               port: 5000
-            initialDelaySeconds: 5
+            initialDelaySeconds: 15
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
@@ -70,10 +70,10 @@ spec:
             httpGet:
               path: /healthz
               port: 5000
-            initialDelaySeconds: 3
+            initialDelaySeconds: 10
             periodSeconds: 5
             timeoutSeconds: 2
-            failureThreshold: 2
+            failureThreshold: 3
       volumes:
         - name: incident-data
           emptyDir: {}
