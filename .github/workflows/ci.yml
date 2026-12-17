@@ -101,7 +101,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Build AEGIS Core Image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: ./app
           file: ./app/Dockerfile
@@ -111,7 +111,7 @@ jobs:
             aegis-core:latest
 
       - name: Build AEGIS Controller Image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: ./controller
           file: ./controller/Dockerfile
