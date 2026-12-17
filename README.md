@@ -3,17 +3,17 @@
 # ⚡ AEGIS Self-Healing Platform
 ### **Autonomous Kubernetes SRE, Closed-Loop Incident Remediation & AIOps Telemetry Engine**
 
-[![Live Cloud Demo](https://img.shields.io/badge/Live_Demo-Vercel_(24%2F7)-566D53?style=for-the-badge&logo=vercel&logoColor=white)](https://aegis-self-healing-platform-static.vercel.app/)
-[![Backend API Status](https://img.shields.io/badge/API_Engine-Render_Online-346170?style=for-the-badge&logo=render&logoColor=white)](https://aegis-self-healing-platform.onrender.com/healthz)
+[![Live Cloud Demo](https://img.shields.io/badge/Live_Demo-Vercel-566D53?style=for-the-badge&logo=vercel&logoColor=white)](https://aegis-self-healing-platform-static.vercel.app/)
+[![Backend API Status](https://img.shields.io/badge/API_Engine-Render-346170?style=for-the-badge&logo=render&logoColor=white)](https://aegis-self-healing-platform.onrender.com/healthz)
 [![GitHub Repository](https://img.shields.io/badge/GitHub_Repo-aegis--self--healing--platform-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/devop-jigyasa/aegis-self-healing-platform)
 
 <br/>
 
-[![CI Pipeline](https://img.shields.io/badge/CI%2FCD-GitHub_Actions-2088FF?style=flat-square&logo=github-actions&logoColor=white)](.github/workflows/ci.yml)
+[![CI](https://github.com/devop-jigyasa/aegis-self-healing-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/devop-jigyasa/aegis-self-healing-platform/actions/workflows/ci.yml)
 [![Kubernetes](https://img.shields.io/badge/Orchestration-Kubernetes_%26_Kind-326CE5?style=flat-square&logo=kubernetes&logoColor=white)](k8s/)
 [![Autonomous SRE](https://img.shields.io/badge/Autonomous_SRE-Closed--Loop_Healing-844FBA?style=flat-square&logo=kubernetes&logoColor=white)](controller/)
-[![Security Hardened](https://img.shields.io/badge/DevSecOps-Trivy_Hardened-FF6B6B?style=flat-square&logo=aqua&logoColor=white)](.github/workflows/ci.yml)
-[![Cloud Parity](https://img.shields.io/badge/Cloud_Parity-AWS_EKS_Terraform-00D2B4?style=flat-square&logo=amazonaws&logoColor=white)](terraform/)
+[![Security Hardened](https://img.shields.io/badge/DevSecOps-Trivy_Scanned-FF6B6B?style=flat-square&logo=aqua&logoColor=white)](.github/workflows/ci.yml)
+[![Cloud Parity](https://img.shields.io/badge/AWS_EKS-Terraform_Reference_Design-00D2B4?style=flat-square&logo=amazonaws&logoColor=white)](terraform/)
 [![Observability](https://img.shields.io/badge/Observability-Prometheus_%26_Alertmanager-E6522C?style=flat-square&logo=prometheus&logoColor=white)](k8s/monitoring/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F9C74F?style=flat-square)](LICENSE)
 
@@ -32,7 +32,7 @@
 
 ## 📌 Executive Summary
 
-**AEGIS** (*Autonomous Engineering for Guarded Infrastructure Self-Healing*) is an enterprise-grade cloud-native **Site Reliability Engineering (SRE) & AIOps platform** architected to eliminate cascading container outages, automate root-cause remediation, and stream telemetry across Kubernetes clusters—at **$0.00 when run locally on Kind and free-tier hosting** *(applying the Terraform to AWS incurs charges)*.
+**AEGIS** (*Autonomous Engineering for Guarded Infrastructure Self-Healing*) is a cloud-native **Site Reliability Engineering (SRE) & AIOps platform** architected to eliminate cascading container outages, automate root-cause remediation, and stream telemetry across Kubernetes clusters—at **$0.00 when run locally on Kind and free-tier hosting** *(applying the Terraform to AWS incurs charges)*.
 
 In standard production environments, native container restarts are blind:
 * A container crashing due to **Out-Of-Memory (OOMKill)**, thread locks, or unhandled exceptions is repeatedly restarted by `kubelet` without fixing the root cause, leading to destructive **`CrashLoopBackOff`** flapping and control-plane saturation.
@@ -50,12 +50,12 @@ In standard production environments, native container restarts are blind:
 
 ## ⚖️ Why This Platform Stands Out
 
-| Operational Challenge | Traditional Tutorial Project | AEGIS Platform (Enterprise SRE Grade) |
+| Operational Challenge | Traditional Tutorial Project | AEGIS Platform |
 | :--- | :--- | :--- |
 | **Incident Remediation** | Blind `kubelet` restarts causing `CrashLoopBackOff` | **Closed-loop remediation:** Intercepts Alertmanager webhooks, executes targeted patches, and **verifies recovery by polling Deployment status** |
 | **Failure Safety** | Unchecked scripts causing infinite restart loops | **In-Memory Circuit Breaker:** Sliding 10-minute window with anti-flapping trip logic, cooldown enforcement, and `HALF_OPEN` canary transitions |
 | **Health Verification** | Assumes action succeeded without testing | **Deployment-status polling:** Continuously checks `observedGeneration`, `updatedReplicas`, `readyReplicas`, and `unavailableReplicas` until rollout completes |
-| **Container Security** | Heavy root-user images with hundreds of CVEs | **Multi-stage Debian-slim build**, non-root user (`UID 10001` / `10002`), **Aqua Trivy vulnerability scanning** |
+| **Container Security** | Heavy root-user images with hundreds of CVEs | **Multi-stage Debian-slim build**, non-root user (`UID 10001` / `10002`), **Aqua Trivy dependency & secret scanning in CI** (source tree; built images are not scanned) |
 | **Kubernetes RBAC** | Default unrestricted `cluster-admin` access | **Scoped `ClusterRole`** (`get`, `list`, `watch`, `patch` on `deployments`; `get`, `list`, `watch` on `pods`, `pods/log`, `events`) |
 | **Observability** | Basic console print logs | **Prometheus metrics endpoints** (`/metrics`), 5 PromQL alerting rules, per-pod discovery, Alertmanager webhook routing |
 | **AIOps Post-Mortems** | Manual post-incident documentation | **Automated RCA Engine:** Fetches container logs and applies signature-based RCA into formatted Markdown post-mortems |
@@ -131,7 +131,7 @@ aegis-self-healing-platform/
 ├── app/                           # Cloud-Native Microservice & Chaos Simulator
 │   ├── static/                    # Mission Control UI (Cockpit, Radar, Timeline)
 │   │   ├── index.html             # Real-time SRE telemetry dashboard
-│   │   ├── style.css              # Cyber-resilience dark mode theme
+│   │   ├── style.css              # Glassmorphism dark theme & responsive layout
 │   │   └── app.js                 # Event stream polling & chaos triggers
 │   ├── main.py                    # FastAPI service exposing /healthz, /ready, /metrics, /chaos/*
 │   ├── Dockerfile                 # Hardened multi-stage build (aegisuser: UID 10001)
@@ -139,7 +139,7 @@ aegis-self-healing-platform/
 ├── controller/                    # Autonomous SRE & AIOps Healing Engine
 │   ├── remediation_bot.py         # Alertmanager webhook listener & K8s rollout patcher
 │   ├── circuit_breaker.py         # Sliding-window anti-flapping guardrail state machine
-│   ├── aiops_engine.py            # Log correlation, metric analysis & RCA post-mortem generator
+│   ├── aiops_engine.py            # Log-signature correlation & RCA post-mortem generator
 │   ├── Dockerfile                 # Sandboxed controller container (UID 10002)
 │   └── requirements.txt           # Kubernetes Python SDK & telemetry tools
 ├── docs/
@@ -159,12 +159,13 @@ aegis-self-healing-platform/
 │   └── monitoring/
 │       ├── monitoring-stack.yaml  # Standalone Prometheus, Alertmanager & kube-state-metrics
 │       └── alert-rules.yaml       # 5 Production PromQL alerting rules (CrashLoop, OOM, CPU, Errors, Latency)
-├── tests/                         # Automated Unit & Integration Test Suite (17 tests)
+├── tests/                         # Automated Unit & Integration Test Suite (20 tests)
 │   ├── test_aiops.py              # AIOps RCA engine signature & uuid4 verification
 │   ├── test_app_endpoints.py      # FastAPI health, metrics, chaos auth & proxy tests
 │   ├── test_circuit_breaker.py    # Circuit breaker state transitions & HALF_OPEN canary tests
-│   └── test_controller_webhook.py # Webhook HMAC auth & unknown target rejection tests
-├── terraform/                     # Enterprise AWS Cloud Architecture IaC
+│   ├── test_controller_webhook.py # Webhook shared-secret auth (constant-time compare) & unknown target rejection tests
+│   └── test_e2e_remediation.py    # Alert → remediation flow tests (mocked Kubernetes client)
+├── terraform/                     # AWS reference-design IaC (not applied end-to-end)
 │   ├── main.tf                    # AWS & TLS Provider configurations
 │   ├── vpc.tf                     # Multi-AZ VPC with Public/Private Subnets & NAT Gateway
 │   ├── eks.tf                     # Amazon EKS Cluster with Managed Node Groups & IRSA Role
@@ -180,7 +181,7 @@ aegis-self-healing-platform/
 ├── vercel.json                    # Vercel static-dashboard rewrite rules
 ├── requirements.txt               # Combined app + controller dependencies (CI)
 ├── .flake8                        # Lint configuration
-├── reports/                       # Incident post-mortems & MTTR audit logs
+├── reports/                       # Illustrative sample post-mortems (real controller reports are written to /data in the pod)
 ├── .gitignore                     # Git tracking exclusions
 ├── LICENSE                        # MIT License
 └── README.md                      # Platform documentation & operations manual
@@ -200,9 +201,9 @@ The `.github/workflows/ci.yml` pipeline triggers automatically on every push or 
 
 | Stage | Tooling | Scope | Security & Quality Gate |
 | :---: | :---: | :---: | :--- |
-| **1. Code Quality & Tests** | `flake8` & `pytest` | Python services & test suite | Enforces `flake8` syntax/style checks (`max-line-length 135`, extending ignore `E501,E203,W503`) and 17 `pytest` unit/integration tests |
-| **2. Security Gate** | `Aqua Security Trivy` | Source code & dependencies | Scans filesystem for CVEs & secrets (`exit-code: 1` on `CRITICAL`/`HIGH`) |
-| **3. Manifest Validation** | `kubectl kustomize` & `PyYAML` | Kubernetes manifests (`k8s/`) | `kustomize` build and YAML parse validation |
+| **1. Code Quality & Tests** | `flake8` & `pytest` | Python services & test suite | Enforces `flake8` syntax/style checks (`max-line-length 135`, extending ignore `E501,E203,W503`) and 20 `pytest` unit/integration tests |
+| **2. Security Gate** | `Aqua Security Trivy` | Source code & dependencies | Scans the filesystem for CVEs & secrets (`exit-code: 1` on `CRITICAL`/`HIGH`). A second, report-only step (`exit-code: 0`) prints IaC/Kubernetes misconfigurations; the one known CRITICAL (AWS-0104, node egress to the NAT gateway) is intentional and annotated in `terraform/eks.tf`. Stages 1 and 3 run in one CI job, so CI has 3 jobs (quality + validation, security scan, image builds) |
+| **3. Manifest Validation** | `kubectl kustomize`, `PyYAML` & `terraform validate` | Kubernetes manifests (`k8s/`) & Terraform (`terraform/`) | `kustomize` build, YAML parse and `terraform validate` (`init -backend=false`) |
 | **4. Container Hardening** | `Docker Buildx` | Multi-stage image builds | Minimal attack surface, non-root execution (`UID 10001 / 10002`) |
 
 ---
@@ -242,7 +243,7 @@ Every failure archetype in AEGIS is monitored via PromQL, dispatched to the cont
 
 | Failure Scenario | Prometheus Telemetry Signal | Autonomous Remediation Action | Example MTTR (illustrative) |
 | :--- | :--- | :--- | :---: |
-| **CrashLoopBackOff** | `increase(restarts_total[5m]) >= 1` | Injects `restartedAt` annotation, triggers rolling restart | ~18s |
+| **CrashLoopBackOff** | `increase(restarts_total[5m]) >= 1` (excluding pods whose last termination reason is `OOMKilled`) | Injects `restartedAt` annotation, triggers rolling restart | ~18s |
 | **OOMKilled** | `status_last_terminated_reason == "OOMKilled"` | Patches deployment memory limit (+25% buffer, up to `MAX_MEMORY_LIMIT_MI` default `1024Mi`) | ~24s |
 | **CPU Saturation** | `process_cpu_usage_percent > 75%` | Scales replicas by `+1` (up to `MAX_REPLICAS`, default `5`) | ~15s |
 | **HTTP 500 Cascade** | `rate(status="500") / rate(total) > 0.05` | Triggers rolling restart of the target Deployment (no traffic isolation or rollout undo) | ~12s |
@@ -322,7 +323,7 @@ terraform validate
 terraform plan -var='cluster_endpoint_public_access_cidrs=["203.0.113.10/32"]'
 ```
 
-> **Enterprise Architecture & Cost Trade-Offs:** Deploys a Multi-AZ VPC (2 Public, 2 Private Subnets across Multi-AZ), an Amazon EKS v1.32 cluster with Managed Node Groups (via Launch Template + dedicated node security group), S3 + DynamoDB remote state locking (bucket and lock table are supplied at `terraform init -backend-config=...` time; none is hard-coded), and IAM Roles for Service Accounts (IRSA) wired to `aegis-controller-sa`. For cost optimization, the VPC provisions a **single NAT Gateway** rather than per-AZ NAT Gateways (trading single-AZ egress redundancy for lower hourly NAT costs). Public EKS API access is disabled by default (`cluster_endpoint_public_access_cidrs = []`) until explicitly allowlisted with public routable CIDRs.
+> **Architecture & Cost Trade-Offs:** Deploys a Multi-AZ VPC (2 Public, 2 Private Subnets across Multi-AZ), an Amazon EKS v1.32 cluster with Managed Node Groups (via Launch Template + dedicated node security group), S3 + DynamoDB remote state locking (bucket and lock table are supplied at `terraform init -backend-config=...` time; none is hard-coded), IAM Roles for Service Accounts (IRSA) wired to `aegis-controller-sa`, VPC Flow Logs to CloudWatch, and an IMDSv2-enforced node launch template. For cost optimization, the VPC provisions a **single NAT Gateway** rather than per-AZ NAT Gateways (trading single-AZ egress redundancy for lower hourly NAT costs). Public EKS API access is disabled by default (`cluster_endpoint_public_access_cidrs = []`) until explicitly allowlisted with public routable CIDRs.
 
 ---
 
@@ -330,10 +331,10 @@ terraform plan -var='cluster_endpoint_public_access_cidrs=["203.0.113.10/32"]'
 
 ### Option 1: Live Cloud Demo (Instant Edge Access)
 
-Access the live production deployment running on a high-availability decoupled topology:
+Access the live production deployment running on free-tier hosting (the first request may be slow while the API cold-starts):
 
 * **Mission Control UI (Vercel Global Edge):** [https://aegis-self-healing-platform-static.vercel.app](https://aegis-self-healing-platform-static.vercel.app/)
-* **Backend API Engine (Render 24/7):** [https://aegis-self-healing-platform.onrender.com](https://aegis-self-healing-platform.onrender.com)
+* **Backend API Engine (Render free tier):** [https://aegis-self-healing-platform.onrender.com](https://aegis-self-healing-platform.onrender.com)
 * **Liveness Probe Endpoint:** [`/healthz`](https://aegis-self-healing-platform.onrender.com/healthz)
 * **Readiness Probe Endpoint:** [`/ready`](https://aegis-self-healing-platform.onrender.com/ready)
 * **Prometheus Telemetry Scrape:** [`/metrics`](https://aegis-self-healing-platform.onrender.com/metrics)
@@ -384,10 +385,23 @@ Both PowerShell and Bash scripts accept either `crash` or `crashloop` for the Cr
 bash scripts/inject-chaos.sh oom
 bash scripts/inject-chaos.sh crash
 # or: make chaos-oom / make chaos-crash
+
+# Other scenarios: cpu, latency, errors, reset
+bash scripts/inject-chaos.sh reset
+```
+
+**Browser cockpit key:** when the dashboard shows "Chaos Auth Required", paste the key from the cluster Secret:
+```bash
+# Linux / macOS
+kubectl get secret aegis-secrets -n production-apps -o jsonpath='{.data.CHAOS_SECRET}' | base64 -d
+```
+```powershell
+# Windows (PowerShell)
+[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((kubectl get secret aegis-secrets -n production-apps -o jsonpath='{.data.CHAOS_SECRET}')))
 ```
 
 **Demo notes (what to expect):**
-* **OOM:** one injection allocates 240 MiB against the 256Mi limit. The `OOMKilled` alert suppresses the `CrashLooping` alert it also causes (Alertmanager inhibit rule), so the controller patches the memory limit (+25%).
+* **OOM:** one injection allocates 240 MiB against the 256Mi limit. The `CrashLooping` rule already excludes `OOMKilled` restarts, and an Alertmanager inhibit rule additionally suppresses `CrashLooping` while `OOMKilled` fires (defense in depth), so the controller patches the memory limit (+25%).
 * **HTTP 500 and latency** are measured on `/api/work`, which the dashboard polls every 2 seconds, so **keep the dashboard open** (or run `while true; do curl -s localhost:8080/api/work >/dev/null; sleep 1; done`). The latency alert uses a 5-minute p95, so allow 2-3 minutes.
 * **CPU:** the controller adds one replica. The pod that is burning keeps burning until the 90-second burn ends, and replicas are never scaled back down automatically (`kubectl scale deployment aegis-core -n production-apps --replicas=2` to restore).
 * **Chaos state lives in a single pod.** Requests are load-balanced across replicas, so the dashboard may show different pods' state from one refresh to the next.
@@ -435,7 +449,7 @@ export CHAOS_SECRET="$(openssl rand -hex 24)"
 ## 🧪 Testing & Validation Commands
 
 ```bash
-# Run automated test suite (17 unit & integration tests)
+# Run automated test suite (20 unit & integration tests)
 pytest tests/ -v
 
 # Run Flake8 static analysis & style verification
@@ -443,6 +457,12 @@ flake8 app/ controller/ tests/ --count --max-line-length=135 --extend-ignore=E50
 
 # Run Trivy security scan locally (fails on HIGH/CRITICAL)
 trivy fs --severity CRITICAL,HIGH --exit-code 1 .
+
+# Report IaC / Kubernetes misconfigurations (informational)
+trivy fs --scanners misconfig --severity CRITICAL,HIGH .
+
+# Validate Terraform (no AWS credentials needed)
+terraform -chdir=terraform init -backend=false && terraform -chdir=terraform validate
 
 # Validate Kubernetes manifests (via Kustomize)
 kubectl kustomize k8s/base/ > /dev/null
@@ -461,8 +481,8 @@ curl http://localhost:5000/api/circuit-breaker
 
 * **In-Memory Circuit Breaker State:** Circuit breaker history and state (`CLOSED`, `OPEN`, `HALF_OPEN`) live in controller process memory and are not persisted across restarts or shared across replicas.
 * **Single Controller Replica:** Only a single `aegis-controller` replica is supported due to in-memory breaker state and local `/data/incidents.json` file storage.
-* **Scoped Unit Test Coverage:** Automated tests cover the core modules (`circuit_breaker`, `aiops_engine`, `app/main.py` endpoints, and `remediation_bot` webhook auth/allowlist) using mocked/offline Kubernetes clients rather than a live cluster end-to-end test.
-* **Terraform Reference Design:** The AWS VPC/EKS/IRSA configuration passes `terraform validate`, but has not been applied or validated end-to-end against live AWS.
+* **Scoped Unit Test Coverage:** Automated tests cover the core modules (`circuit_breaker`, `aiops_engine`, `app/main.py` endpoints, and `remediation_bot` webhook auth/allowlist) using mocked/offline Kubernetes clients, including a mocked alert-to-remediation flow (`test_e2e_remediation.py`); there is no test against a live cluster.
+* **Terraform Reference Design:** The AWS VPC/EKS/IRSA configuration is checked with `terraform validate` in CI, but has not been applied or validated end-to-end against live AWS.
 * **Free-Tier Hosting Cold Starts:** The public Vercel/Render demo environment may experience cold-start latency after periods of inactivity, and has chaos endpoints disabled (`CHAOS_ENABLED=false`).
 
 ---
