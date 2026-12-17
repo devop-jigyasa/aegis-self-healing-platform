@@ -38,6 +38,9 @@ resource "aws_security_group" "cluster" {
   }
 }
 
+# Worker nodes must reach the internet (via the NAT gateway) for image pulls and
+# AWS APIs, so unrestricted egress is intentional here. Ingress stays tightly scoped.
+#trivy:ignore:AWS-0104
 resource "aws_security_group" "node" {
   name        = "${var.cluster_name}-node-sg"
   description = "Security group for all worker nodes in the cluster"

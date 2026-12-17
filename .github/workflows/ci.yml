@@ -6,10 +6,14 @@ on:
   pull_request:
     branches: [ "main", "master" ]
 
+permissions:
+  contents: read
+
 jobs:
   lint-and-validate:
     name: "Code Quality & Static Analysis"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -37,14 +41,26 @@ jobs:
         run: |
           python -m pytest tests/ -v
 
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: Validate Terraform Configuration
+        run: |
+          terraform -chdir=terraform init -backend=false -input=false
+          terraform -chdir=terraform validate
+
       - name: Validate Kubernetes Manifests
         run: |
           kubectl kustomize k8s/base/ > /dev/null
           python -c "import yaml, glob; [list(yaml.safe_load_all(open(f, 'r'))) for f in glob.glob('k8s/**/*.yaml', recursive=True)]; print('All manifests validated successfully.')"
 
   security-scan:
-    name: "Trivy Container & Manifest Vulnerability Scan"
+    name: "Trivy Dependency, Secret & IaC Scan"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: lint-and-validate
     steps:
       - name: Checkout Repository
@@ -75,6 +91,7 @@ jobs:
   build-containers:
     name: "Multi-Stage Docker Image Builds"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: security-scan
     steps:
       - name: Checkout Repository
