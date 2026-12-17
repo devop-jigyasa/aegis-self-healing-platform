@@ -166,6 +166,12 @@ resource "aws_launch_template" "node" {
   name_prefix            = "${var.cluster_name}-node-"
   vpc_security_group_ids = [aws_security_group.node.id]
 
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 2
+  }
+
   tag_specifications {
     resource_type = "instance"
     tags = {
