@@ -7,35 +7,40 @@
     <link rel="stylesheet" href="style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
     <div class="ambient-glow cyan-glow"></div>
-    <div class="ambient-glow purple-glow"></div>
+    <div class="ambient-glow peach-glow"></div>
+    <div class="ambient-glow aqua-glow"></div>
 
     <div class="app-container">
         <!-- Top Navigation Bar -->
         <header class="top-nav">
             <div class="brand">
-                <div class="logo-shield">
+                <div class="logo-shield" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                        <circle cx="12" cy="11" r="3" fill="#00F2FE"/>
+                        <circle cx="12" cy="11" r="3" fill="#22D3EE"/>
                     </svg>
                 </div>
                 <div class="brand-text">
-                    <span class="project-name">AEGIS</span>
-                    <span class="badge live-badge">CLOSED-LOOP SRE</span>
+                    <div class="brand-title-row">
+                        <span class="project-name">AEGIS</span>
+                        <span class="badge live-badge">CLOSED-LOOP SRE</span>
+                    </div>
+                    <span class="brand-subtitle">Autonomous Kubernetes Self-Healing &amp; AIOps Platform</span>
                 </div>
             </div>
 
             <div class="cluster-summary">
                 <div class="node-badge">
                     <span class="dot pulse-green" id="cluster-indicator"></span>
-                    <span id="hostname-display">k8s-node // aegis-core</span>
+                    <span id="hostname-display" class="mono">k8s-node // aegis-core</span>
                 </div>
                 <div class="uptime-badge">
-                    UPTIME: <span id="uptime-display" class="mono">00:00:00</span>
+                    <span class="uptime-label">UPTIME</span>
+                    <span id="uptime-display" class="mono">00:00:00</span>
                 </div>
             </div>
         </header>
@@ -44,44 +49,68 @@
         <main class="dashboard-grid">
             <!-- Row 1: KPI Telemetry Cards -->
             <section class="telemetry-row">
-                <div class="card glass-card kpi-card">
+                <div class="card glass-card kpi-card kpi-status">
                     <div class="card-header">
                         <span class="kpi-title">SYSTEM STATUS</span>
-                        <span class="kpi-icon status-icon">●</span>
+                        <span class="kpi-icon-badge icon-emerald" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                            </svg>
+                        </span>
                     </div>
-                    <div class="kpi-val" id="health-val">HEALTHY</div>
-                    <div class="kpi-sub">Liveness Probe: <span id="probe-status" class="text-cyan">PASSING</span></div>
+                    <div class="kpi-val text-green" id="health-val">HEALTHY</div>
+                    <div class="kpi-sub">Liveness Probe: <span id="probe-status" class="text-green">PASSING</span></div>
                 </div>
 
-                <div class="card glass-card kpi-card">
+                <div class="card glass-card kpi-card kpi-memory">
                     <div class="card-header">
                         <span class="kpi-title">RESIDENT MEMORY</span>
-                        <span class="kpi-icon">💾</span>
+                        <span class="kpi-icon-badge icon-sky" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                                <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+                                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+                            </svg>
+                        </span>
                     </div>
                     <div class="kpi-val mono"><span id="mem-val">0.0</span> <span class="unit">MB</span></div>
                     <div class="meter-bar">
-                        <div class="meter-fill" id="mem-meter" style="width: 25%;"></div>
+                        <div class="meter-fill meter-sky" id="mem-meter" style="width: 25%;"></div>
                     </div>
+                    <div class="kpi-sub">Container RSS Footprint</div>
                 </div>
 
-                <div class="card glass-card kpi-card">
+                <div class="card glass-card kpi-card kpi-cpu">
                     <div class="card-header">
                         <span class="kpi-title">CPU UTILIZATION</span>
-                        <span class="kpi-icon">⚡</span>
+                        <span class="kpi-icon-badge icon-peach" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="4" y="4" width="16" height="16" rx="2"/>
+                                <rect x="9" y="9" width="6" height="6"/>
+                                <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+                            </svg>
+                        </span>
                     </div>
                     <div class="kpi-val mono"><span id="cpu-val">0.0</span> <span class="unit">%</span></div>
                     <div class="meter-bar">
-                        <div class="meter-fill meter-cyan" id="cpu-meter" style="width: 10%;"></div>
+                        <div class="meter-fill meter-peach" id="cpu-meter" style="width: 10%;"></div>
                     </div>
+                    <div class="kpi-sub">Process Compute Load</div>
                 </div>
 
-                <div class="card glass-card kpi-card highlight-card">
+                <div class="card glass-card kpi-card highlight-card kpi-mttr">
                     <div class="card-header">
                         <span class="kpi-title">BENCHMARKED MTTR</span>
-                        <span class="kpi-icon">⏱️</span>
+                        <span class="kpi-icon-badge icon-gold" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="13" r="8"/>
+                                <path d="M12 9v4l2 2"/>
+                                <path d="M9 2h6"/>
+                            </svg>
+                        </span>
                     </div>
-                    <div class="kpi-val mono text-cyan"><span id="mttr-val">--</span> <span class="unit">SEC</span></div>
-                    <div class="kpi-sub" id="mttr-sub">Recovery Target: <span class="text-green">&lt; 30s</span> (Live SRE Benchmark)</div>
+                    <div class="kpi-val mono text-yellow"><span id="mttr-val">--</span> <span class="unit">SEC</span></div>
+                    <div class="kpi-sub" id="mttr-sub">Recovery Target: <span class="text-aqua">&lt; 30s</span> (Live SRE Benchmark)</div>
                 </div>
             </section>
 
@@ -91,59 +120,67 @@
                 <div class="card glass-card chaos-cockpit">
                     <div class="card-banner">
                         <div class="banner-title">
-                            <span class="alert-pulse"></span>
-                            <h3>CHAOS INJECTION COCKPIT</h3>
+                            <span class="section-icon-badge icon-peach" aria-hidden="true">⚡</span>
+                            <div>
+                                <h3>CHAOS INJECTION COCKPIT</h3>
+                                <span class="subtitle">Simulate real production failures and observe autonomous remediation</span>
+                            </div>
                         </div>
-                        <span class="subtitle">Simulate real production failures and observe autonomous remediation</span>
                     </div>
 
                     <div class="chaos-buttons-grid">
-                        <button class="chaos-btn btn-danger" onclick="triggerChaos('oom')">
+                        <button class="chaos-btn chaos-oom" onclick="triggerChaos('oom')">
                             <div class="btn-icon">💣</div>
                             <div class="btn-meta">
                                 <strong>Memory Leak (OOM)</strong>
                                 <span>Spike RSS to trigger OOMKill</span>
                             </div>
+                            <span class="btn-chevron" aria-hidden="true">›</span>
                         </button>
 
-                        <button class="chaos-btn btn-danger" onclick="triggerChaos('crash')">
+                        <button class="chaos-btn chaos-crash" onclick="triggerChaos('crash')">
                             <div class="btn-icon">💥</div>
                             <div class="btn-meta">
                                 <strong>CrashLoopBackOff</strong>
                                 <span>Immediate process exit(1)</span>
                             </div>
+                            <span class="btn-chevron" aria-hidden="true">›</span>
                         </button>
 
-                        <button class="chaos-btn btn-warning" onclick="triggerChaos('cpu')">
+                        <button class="chaos-btn chaos-cpu" onclick="triggerChaos('cpu')">
                             <div class="btn-icon">🔥</div>
                             <div class="btn-meta">
                                 <strong>CPU Stress Spike</strong>
                                 <span>Burn CPU to trigger HPA</span>
                             </div>
+                            <span class="btn-chevron" aria-hidden="true">›</span>
                         </button>
 
-                        <button class="chaos-btn btn-warning" onclick="triggerChaos('latency')">
+                        <button class="chaos-btn chaos-latency" onclick="triggerChaos('latency')">
                             <div class="btn-icon">⏳</div>
                             <div class="btn-meta">
                                 <strong>HTTP Latency Injected</strong>
                                 <span>Add 2.5s delay to requests</span>
                             </div>
+                            <span class="btn-chevron" aria-hidden="true">›</span>
                         </button>
 
-                        <button class="chaos-btn btn-warning" onclick="triggerChaos('errors')">
+                        <button class="chaos-btn chaos-errors" onclick="triggerChaos('errors')">
                             <div class="btn-icon">🚨</div>
                             <div class="btn-meta">
                                 <strong>HTTP 500 Cascade</strong>
                                 <span>Break application routes</span>
                             </div>
+                            <span class="btn-chevron" aria-hidden="true">›</span>
                         </button>
 
-                        <button class="chaos-btn btn-success" onclick="triggerChaos('reset')">
+                        <button class="chaos-btn chaos-reset" onclick="triggerChaos('reset')">
                             <div class="btn-icon">✨</div>
                             <div class="btn-meta">
                                 <strong>Clean / Reset All</strong>
                                 <span>Restore nominal health</span>
                             </div>
+                            <span class="btn-chevron" aria-hidden="true">›</span>
                         </button>
                     </div>
                 </div>
@@ -151,8 +188,11 @@
                 <!-- Live SRE Remediation Timeline -->
                 <div class="card glass-card timeline-panel">
                     <div class="panel-header">
-                        <h3>AUTONOMOUS INCIDENT STREAM</h3>
-                        <span class="badge" id="incident-counter">0 ACTIVE INCIDENTS</span>
+                        <div class="panel-title-group">
+                            <span class="section-icon-badge icon-cyan" aria-hidden="true">▶</span>
+                            <h3>AUTONOMOUS INCIDENT STREAM</h3>
+                        </div>
+                        <span class="badge incident-badge" id="incident-counter">0 ACTIVE INCIDENTS</span>
                     </div>
 
                     <div class="timeline-container" id="timeline-list">
@@ -171,17 +211,24 @@
             <!-- Row 3: AIOps Incident Post-Mortem & Intelligence -->
             <section class="aiops-row">
                 <div class="card glass-card aiops-card">
-                    <div class="panel-header">
+                    <div class="panel-header aiops-header">
                         <div class="ai-brand">
-                            <span class="ai-sparkle">✦</span>
-                            <h3>AIOps ROOT CAUSE ANALYSIS & DIAGNOSTICS</h3>
+                            <span class="ai-sparkle" aria-hidden="true">✦</span>
+                            <div>
+                                <h3>AIOps ROOT CAUSE ANALYSIS &amp; DIAGNOSTICS</h3>
+                                <span class="subtitle">Automated log correlation, circuit-breaker verification &amp; mitigation intelligence</span>
+                            </div>
                         </div>
-                        <button class="action-btn" onclick="generateAIMockReport()">RUN AI DIAGNOSTICS (DEMO)</button>
+                        <button class="action-btn aiops-run-btn" onclick="generateAIMockReport()">RUN AI DIAGNOSTICS (DEMO) →</button>
                     </div>
 
                     <div class="aiops-output" id="aiops-content">
                         <div class="empty-state">
-                            <p>No active incidents. AEGIS autonomous watcher is monitoring Prometheus streams and Kubernetes event logs.</p>
+                            <div class="empty-icon" aria-hidden="true">🛡️</div>
+                            <div class="empty-copy">
+                                <strong>Telemetry Streams Nominal</strong>
+                                <p>No active incidents. AEGIS autonomous watcher is monitoring Prometheus streams and Kubernetes event logs.</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -189,7 +236,7 @@
         </main>
 
         <footer class="footer">
-            <span>AEGIS // Cloud-Native Autonomous SRE & AIOps Platform</span>
+            <span>AEGIS // Cloud-Native Autonomous SRE &amp; AIOps Platform</span>
             <span>Zero-Cost Local Kubernetes Architecture (Kind + Prometheus + Python Core)</span>
         </footer>
     </div>
