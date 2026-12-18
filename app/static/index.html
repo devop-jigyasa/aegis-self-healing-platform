@@ -110,7 +110,7 @@
                         </span>
                     </div>
                     <div class="kpi-val mono text-yellow"><span id="mttr-val">--</span> <span class="unit">SEC</span></div>
-                    <div class="kpi-sub" id="mttr-sub">Recovery Target: <span class="text-aqua">&lt; 30s</span> (Live SRE Benchmark)</div>
+                    <div class="kpi-sub" id="mttr-sub">Recovery Target: <span class="text-aqua">&lt; 30s</span> (measured when a controller is connected)</div>
                 </div>
             </section>
 
@@ -219,7 +219,7 @@
                                 <span class="subtitle">Automated log correlation, circuit-breaker verification &amp; mitigation intelligence</span>
                             </div>
                         </div>
-                        <button class="action-btn aiops-run-btn" onclick="generateAIMockReport()">RUN AI DIAGNOSTICS (DEMO) →</button>
+                        <button class="action-btn aiops-run-btn" onclick="runDiagnostics()">RUN AI DIAGNOSTICS →</button>
                     </div>
 
                     <div class="aiops-output" id="aiops-content">
