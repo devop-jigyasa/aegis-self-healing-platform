@@ -177,7 +177,7 @@ aegis-self-healing-platform/
 │   ├── cleanup.ps1 / .sh          # Safe zero-trace resource tear-down scripts
 │   └── kind-config.yaml           # Kind cluster spec with port-mappings (30080 -> 8080)
 ├── Makefile                       # Unified developer tasks (setup, test, lint, chaos)
-├── render.yaml                    # Render backend service (CHAOS_ENABLED=false)
+├── render.yaml                    # Render backend service (chaos enabled, key-protected)
 ├── vercel.json                    # Vercel static-dashboard rewrite rules
 ├── requirements.txt               # Combined app + controller dependencies (CI)
 ├── .flake8                        # Lint configuration
@@ -339,7 +339,7 @@ Access the live production deployment running on free-tier hosting (the first re
 * **Readiness Probe Endpoint:** [`/ready`](https://aegis-self-healing-platform.onrender.com/ready)
 * **Prometheus Telemetry Scrape:** [`/metrics`](https://aegis-self-healing-platform.onrender.com/metrics)
 
-> **Note:** Chaos injection is disabled on the Render deployment (`CHAOS_ENABLED=false`). Use the local Kind cluster setup below to test live chaos injection and closed-loop remediation.
+> **Note:** Chaos injection is enabled on the live Render demo (`CHAOS_ENABLED=true`) and protected by a `CHAOS_SECRET`. The dashboard shows **Unlock Controls**, and you need the demo key to use the chaos buttons (the key is shared on request). Render runs only the app, with no Kubernetes cluster or controller, so a crash there is restarted by Render itself. The full self-healing loop (alert → webhook → patch → healthy pod) runs on the local Kind cluster below. Press **Clean / Reset All** after every test.
 
 ---
 
@@ -483,8 +483,7 @@ curl http://localhost:5000/api/circuit-breaker
 * **Single Controller Replica:** Only a single `aegis-controller` replica is supported due to in-memory breaker state and local `/data/incidents.json` file storage.
 * **Scoped Unit Test Coverage:** Automated tests cover the core modules (`circuit_breaker`, `aiops_engine`, `app/main.py` endpoints, and `remediation_bot` webhook auth/allowlist) using mocked/offline Kubernetes clients, including a mocked alert-to-remediation flow (`test_e2e_remediation.py`); there is no test against a live cluster.
 * **Terraform Reference Design:** The AWS VPC/EKS/IRSA configuration is checked with `terraform validate` in CI, but has not been applied or validated end-to-end against live AWS.
-* **Free-Tier Hosting Cold Starts:** The public Vercel/Render demo environment may experience cold-start latency after periods of inactivity, and has chaos endpoints disabled (`CHAOS_ENABLED=false`).
-
+* **Free-Tier Hosting Cold Starts:** The public Vercel/Render demo may experience cold-start latency after periods of inactivity. Chaos endpoints are enabled there but require the demo key, and the Render service has no controller, so self-healing is demonstrated on the local Kind cluster.
 ---
 
 ## 👤 Author & Engineering Profile
