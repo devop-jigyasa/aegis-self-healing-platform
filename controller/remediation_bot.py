@@ -61,10 +61,7 @@ ALLOWED_DEPLOYMENTS = {
 
 # Defect B3 Fix: Ensure reports directory is in a writable location for non-root containers
 REPORTS_DIR = os.environ.get("REPORTS_DIR", os.path.join(os.path.dirname(os.path.dirname(__file__)), "reports"))
-if not os.path.isabs(REPORTS_DIR) or not os.access(os.path.dirname(REPORTS_DIR) or ".", os.W_OK):
-    REPORTS_FILE = os.path.join(REPORTS_DIR, "incidents.json")
-else:
-    REPORTS_FILE = os.path.join(REPORTS_DIR, "incidents.json")
+REPORTS_FILE = os.path.join(REPORTS_DIR, "incidents.json")
 
 # Fallback writable path for strict read-only non-root container filesystems
 FALLBACK_REPORTS_FILE = "/tmp/aegis-incidents.json"
@@ -220,8 +217,14 @@ def _parse_memory_mi(mem_str: str) -> int:
     return val
 
 
-def _execute_oom_memory_patch(namespace: str, deployment_name: str, buffer_ratio: float = 0.25) -> bool:
-    """Dynamically reads the current memory limit and patches it with a +25% buffer up to MAX_MEMORY_LIMIT_MI."""
+def _execute_oom_memory_patch(
+    namespace: str, deployment_name: str, buffer_ratio: float = 0.25, detail: Optional[Dict[str, Any]] = None
+) -> bool:
+    """Dynamically reads the current memory limit and patches it with a +25% buffer up to MAX_MEMORY_LIMIT_MI.
+
+    `detail` (optional) receives the facts of what was done, for the incident report.
+    """
+    detail = detail if detail is not None else {}
     if not apps_v1:
         logger.info(
             f"[SIMULATION] Dynamic memory limit buffer (+25%, ceiling {MAX_MEMORY_LIMIT_MI}Mi) "
@@ -233,6 +236,7 @@ def _execute_oom_memory_patch(namespace: str, deployment_name: str, buffer_ratio
         dep = apps_v1.read_namespaced_deployment(name=deployment_name, namespace=namespace)
         containers = dep.spec.template.spec.containers
         if not containers:
+            detail["fallback"] = "restart"
             return _execute_k8s_restart(namespace, deployment_name)
 
         target_container = containers[0]
@@ -246,6 +250,7 @@ def _execute_oom_memory_patch(namespace: str, deployment_name: str, buffer_ratio
                 f"Memory limit ceiling ({MAX_MEMORY_LIMIT_MI}Mi) reached for {namespace}/{deployment_name}; "
                 "refusing further memory expansion."
             )
+            detail["refused"] = f"the memory limit ({current_mem}) is already at the safety ceiling of {MAX_MEMORY_LIMIT_MI}Mi"
             return False
 
         new_mi = min(int(current_mi * (1 + buffer_ratio)), MAX_MEMORY_LIMIT_MI)
@@ -276,14 +281,20 @@ def _execute_oom_memory_patch(namespace: str, deployment_name: str, buffer_ratio
         }
         apps_v1.patch_namespaced_deployment(name=deployment_name, namespace=namespace, body=patch_body)
         logger.info(f"Dynamically upgraded memory limit for {namespace}/{deployment_name} from {current_mem} to {new_mem}")
+        detail.update({"memory_before": str(current_mem), "memory_after": new_mem, "memory_ceiling_mi": MAX_MEMORY_LIMIT_MI})
         return True
     except Exception as e:
         logger.error(f"Failed to patch memory limit for {deployment_name}: {e}. Falling back to standard restart.")
+        detail["fallback"] = "restart"
         return _execute_k8s_restart(namespace, deployment_name)
 
 
-def _execute_cpu_scale_up(namespace: str, deployment_name: str) -> bool:
-    """Scales up deployment replicas by +1 up to MAX_REPLICAS to mitigate high CPU load."""
+def _execute_cpu_scale_up(namespace: str, deployment_name: str, detail: Optional[Dict[str, Any]] = None) -> bool:
+    """Scales up deployment replicas by +1 up to MAX_REPLICAS to mitigate high CPU load.
+
+    `detail` (optional) receives the facts of what was done, for the incident report.
+    """
+    detail = detail if detail is not None else {}
     if not apps_v1:
         logger.info(f"[SIMULATION] Scaled deployment {namespace}/{deployment_name} replicas +1 (max {MAX_REPLICAS})")
         return True
@@ -296,20 +307,26 @@ def _execute_cpu_scale_up(namespace: str, deployment_name: str) -> bool:
                 f"Replica ceiling ({MAX_REPLICAS}) reached for {namespace}/{deployment_name}; "
                 "refusing further scale-up."
             )
+            detail["refused"] = f"the Deployment already runs {current_replicas} replicas, which is the safety cap"
             return False
 
         new_replicas = min(current_replicas + 1, MAX_REPLICAS)
         patch_body = {"spec": {"replicas": new_replicas}}
         apps_v1.patch_namespaced_deployment(name=deployment_name, namespace=namespace, body=patch_body)
         logger.info(f"Scaled deployment {namespace}/{deployment_name} from {current_replicas} to {new_replicas} replicas")
+        detail.update({"replicas_before": current_replicas, "replicas_after": new_replicas, "replica_ceiling": MAX_REPLICAS})
         return True
     except Exception as e:
         logger.error(f"Failed to scale deployment {deployment_name}: {e}. Falling back to restart.")
+        detail["fallback"] = "restart"
         return _execute_k8s_restart(namespace, deployment_name)
 
 
-async def _verify_recovery(namespace: str, deployment_name: str, timeout_sec: int = 45) -> bool:
+async def _verify_recovery(
+    namespace: str, deployment_name: str, timeout_sec: int = 45, detail: Optional[Dict[str, Any]] = None
+) -> bool:
     """Non-blocking asynchronous verification of deployment rollout completion and pod readiness."""
+    detail = detail if detail is not None else {}
     start = time.time()
     if not apps_v1:
         await asyncio.sleep(2)
@@ -338,6 +355,7 @@ async def _verify_recovery(namespace: str, deployment_name: str, timeout_sec: in
                     f"Deployment {deployment_name} rollout verified healthy: "
                     f"gen={observed_gen}/{generation}, ready={ready}/{desired}, updated={updated}/{desired}."
                 )
+                detail["ready"] = f"{ready}/{desired}"
                 return True
         except Exception:
             pass
@@ -428,65 +446,84 @@ async def alertmanager_webhook(request: Request):
             })
             continue
 
-        # 1. Fetch real pod logs prior to executing remediation (non-blocking)
-        pod_logs = await asyncio.to_thread(_fetch_pod_logs, namespace, target_deployment)
+        circuit_breaker.begin(resource_id)
+        try:
+            breaker_approved_at = time.time() - alert_start_time
 
-        # 2. Execute distinct, target-specific remediation action (non-blocking)
-        action_name = "ROLLING_RESTART"
-        if "OOM" in alert_name:
-            action_name = "OOM_RESOURCE_BUFFER_RESTART"
-            success = await asyncio.to_thread(
-                _execute_oom_memory_patch, namespace=namespace, deployment_name=target_deployment
+            # 1. Fetch real pod logs prior to executing remediation (non-blocking)
+            pod_logs = await asyncio.to_thread(_fetch_pod_logs, namespace, target_deployment)
+
+            # Facts for the incident report: what the alert said, and what the action really did
+            action_detail: Dict[str, Any] = {
+                "description": (alert.get("annotations") or {}).get("description"),
+                "pod": (alert.get("labels") or {}).get("pod"),
+            }
+
+            # 2. Execute distinct, target-specific remediation action (non-blocking)
+            action_name = "ROLLING_RESTART"
+            if "OOM" in alert_name:
+                action_name = "OOM_RESOURCE_BUFFER_RESTART"
+                success = await asyncio.to_thread(
+                    _execute_oom_memory_patch, namespace=namespace, deployment_name=target_deployment, detail=action_detail
+                )
+            elif "CPU" in alert_name:
+                action_name = "SCALE_OR_DRAIN"
+                success = await asyncio.to_thread(
+                    _execute_cpu_scale_up, namespace=namespace, deployment_name=target_deployment, detail=action_detail
+                )
+            else:
+                success = await asyncio.to_thread(
+                    _execute_k8s_restart, namespace=namespace, deployment_name=target_deployment
+                )
+
+            action_done_at = time.time() - alert_start_time
+
+            # Record every remediation attempt (both failed and succeeded)
+            circuit_breaker.record_attempt(resource_id)
+
+            # Track metric for Prometheus
+            REMEDIATION_COUNTER.labels(
+                action_type=action_name,
+                status="success" if success else "failed",
+                target_deployment=target_deployment
+            ).inc()
+
+            # 3. Health verification loop (Non-blocking async)
+            is_healed = False
+            mttr = 0.0
+            if success:
+                is_healed = await _verify_recovery(
+                    namespace=namespace, deployment_name=target_deployment, detail=action_detail
+                )
+                mttr = time.time() - alert_start_time
+
+            # Update circuit breaker state machine based on actual remediation & recovery outcome
+            circuit_breaker.record_outcome(resource_id, succeeded=(success and is_healed))
+
+            # 4. Generate AIOps incident diagnosis using real captured logs
+            rca_report = aiops_engine.analyze_incident(
+                alert_name=alert_name,
+                resource_name=target_deployment,
+                namespace=namespace,
+                logs=pod_logs,
+                metrics={"alert_severity": severity, "mttr": round(mttr, 2)},
+                remediation_action=action_name,
+                mttr_seconds=mttr,
+                timeline={"breaker_approved": breaker_approved_at, "action_done": action_done_at},
+                healed=is_healed,
+                details=action_detail,
             )
-        elif "CPU" in alert_name:
-            action_name = "SCALE_OR_DRAIN"
-            success = await asyncio.to_thread(
-                _execute_cpu_scale_up, namespace=namespace, deployment_name=target_deployment
-            )
-        else:
-            success = await asyncio.to_thread(
-                _execute_k8s_restart, namespace=namespace, deployment_name=target_deployment
-            )
 
-        # Record every remediation attempt (both failed and succeeded)
-        circuit_breaker.record_attempt(resource_id)
-
-        # Track metric for Prometheus
-        REMEDIATION_COUNTER.labels(
-            action_type=action_name,
-            status="success" if success else "failed",
-            target_deployment=target_deployment
-        ).inc()
-
-        # 3. Health verification loop (Non-blocking async)
-        is_healed = False
-        mttr = 0.0
-        if success:
-            is_healed = await _verify_recovery(namespace=namespace, deployment_name=target_deployment)
-            mttr = time.time() - alert_start_time
-
-        # Update circuit breaker state machine based on actual remediation & recovery outcome
-        circuit_breaker.record_outcome(resource_id, succeeded=(success and is_healed))
-
-        # 4. Generate AIOps incident diagnosis using real captured logs
-        rca_report = aiops_engine.analyze_incident(
-            alert_name=alert_name,
-            resource_name=target_deployment,
-            namespace=namespace,
-            logs=pod_logs,
-            metrics={"alert_severity": severity, "mttr": round(mttr, 2)},
-            remediation_action=action_name,
-            mttr_seconds=mttr,
-        )
-
-        _save_incident_report(rca_report)
-        remediation_results.append({
-            "resource": resource_id,
-            "action": action_name,
-            "healed": is_healed,
-            "mttr_sec": round(mttr, 2),
-            "incident_id": rca_report.get("incident_id"),
-        })
+            _save_incident_report(rca_report)
+            remediation_results.append({
+                "resource": resource_id,
+                "action": action_name,
+                "healed": is_healed,
+                "mttr_sec": round(mttr, 2),
+                "incident_id": rca_report.get("incident_id"),
+            })
+        finally:
+            circuit_breaker.end(resource_id)
 
     return {"status": "PROCESSED", "remediations": remediation_results}
 

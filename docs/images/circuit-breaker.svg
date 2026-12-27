@@ -98,8 +98,8 @@
     <text x="16" y="62" class="card-sub">• Real-Time Safety Checks:</text>
     <line x1="16" y1="72" x2="304" y2="72" stroke="#334155" stroke-width="1"/>
 
-    <text x="16" y="94" class="card-txt">1. Action Limit: &lt; 3 attempts in 10m</text>
-    <text x="16" y="116" class="card-txt">2. Cooldown Guard: &gt;= 25s elapsed</text>
+    <text x="16" y="94" class="card-txt">1. Already running? ➔ block (in-flight)</text>
+    <text x="16" y="116" class="card-txt">2. Attempts &lt; 3 / 10m, cooldown &gt;= 25s</text>
     <text x="16" y="138" class="card-txt">3. State: CLOSED / OPEN / HALF_OPEN</text>
 
     <!-- Branch indicators -->
@@ -165,7 +165,7 @@
     <g transform="translate(695, 18)">
       <circle cx="10" cy="12" r="7" fill="#f59e0b"/>
       <text x="26" y="17" class="card-head" font-size="14.5" fill="#fbbf24">HALF-OPEN (Recovery)</text>
-      <text x="26" y="40" class="card-txt">Cooldown elapsed. Single canary test.</text>
+      <text x="26" y="40" class="card-txt">Cooldown elapsed. ONE canary only.</text>
       <text x="26" y="60" class="card-txt">Auto-resets to CLOSED when rollout passes.</text>
       <text x="26" y="80" class="code-pill" fill="#fbbf24">Transition: Pass ➔ CLOSED | Fail ➔ OPEN</text>
     </g>

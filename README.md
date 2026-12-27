@@ -40,7 +40,7 @@ In standard production environments, native container restarts are blind:
 
 **AEGIS resolves this through closed-loop autonomous SRE automation:**
 
-* **Automated Closed-Loop Remediation:** Captures Prometheus alert webhooks, evaluates incident context against circuit breakers, executes targeted Kubernetes rolling rollouts or resource patches, and **verifies recovery by polling Deployment status** (the MTTR figures below are illustrative examples).
+* **Automated Closed-Loop Remediation:** Captures Prometheus alert webhooks, evaluates incident context against circuit breakers, executes targeted Kubernetes rolling rollouts or resource patches, and **verifies recovery by polling Deployment status** (measured results: see [Live Proof](#-live-proof-self-healing-on-a-kind-cluster)).
 * **Sliding-Window Circuit Breaker Guardrails:** Algorithmic sliding-window lock preventing flapping remediation loops from destabilizing cluster control planes.
 * **Local Zero-Cost Execution & AWS Reference Design:** Fully reproducible locally on **Docker Desktop & Kind** for `$0.00` (plus free-tier cloud demo hosting), with a **Terraform reference design for AWS (not applied or validated end-to-end)** covering VPC, EKS, and IRSA.
 * **Shift-Left DevSecOps Pipeline:** Automated GitHub Actions workflow enforcing Python static analysis (`flake8`), **Aqua Security Trivy** CVE & secret gates (`exit-code: 1` for `HIGH`/`CRITICAL`), and multi-stage non-root container sandboxing (`UID 10001` / `10002`).
@@ -53,7 +53,7 @@ In standard production environments, native container restarts are blind:
 | Operational Challenge | Traditional Tutorial Project | AEGIS Platform |
 | :--- | :--- | :--- |
 | **Incident Remediation** | Blind `kubelet` restarts causing `CrashLoopBackOff` | **Closed-loop remediation:** Intercepts Alertmanager webhooks, executes targeted patches, and **verifies recovery by polling Deployment status** |
-| **Failure Safety** | Unchecked scripts causing infinite restart loops | **In-Memory Circuit Breaker:** Sliding 10-minute window with anti-flapping trip logic, cooldown enforcement, and `HALF_OPEN` canary transitions |
+| **Failure Safety** | Unchecked scripts causing infinite restart loops | **In-Memory Circuit Breaker:** Sliding 10-minute window with anti-flapping trip logic and cooldown enforcement |
 | **Health Verification** | Assumes action succeeded without testing | **Deployment-status polling:** Continuously checks `observedGeneration`, `updatedReplicas`, `readyReplicas`, and `unavailableReplicas` until rollout completes |
 | **Container Security** | Heavy root-user images with hundreds of CVEs | **Multi-stage Debian-slim build**, non-root user (`UID 10001` / `10002`), **Aqua Trivy dependency & secret scanning in CI** (source tree; built images are not scanned) |
 | **Kubernetes RBAC** | Default unrestricted `cluster-admin` access | **Scoped `ClusterRole`** (`get`, `list`, `watch`, `patch` on `deployments`; `get`, `list`, `watch` on `pods`, `pods/log`, `events`) |
@@ -61,6 +61,43 @@ In standard production environments, native container restarts are blind:
 | **AIOps Post-Mortems** | Manual post-incident documentation | **Automated RCA Engine:** Fetches container logs and applies signature-based RCA into formatted Markdown post-mortems |
 | **Cloud Infrastructure** | Manual AWS Console creation (ClickOps) | **Terraform reference design** (VPC, EKS, IRSA scaffold) with Multi-AZ VPC, EKS Managed Node Groups, and IRSA role wiring |
 | **Cloud Spend** | Generates costly AWS bills or stops working | **$0.00 when run locally on Kind and free-tier hosting** *(applying the Terraform to AWS incurs charges)* |
+
+---
+
+## 🎬 Live Proof: Self-Healing on a Kind Cluster
+
+The full loop (alert → webhook → patch → verified recovery) runs on the local Kind cluster. The Vercel/Render demo has only the app and dashboard, with no Kubernetes or controller, so it cannot show healing. Setup steps are in [Quickstart, Option 2](#option-2-local-kubernetes-cluster-full-stack).
+
+<!-- DEMO VIDEO: when the video is ready, replace this whole comment with the next line (keep it on one line):
+**🎥 Demo video:** [Watch the 1-minute self-healing demo](PASTE_VIDEO_LINK_HERE)
+-->
+
+| Scenario | Inject | What AEGIS did (from controller logs) | Detection (inject → alert) | Measured MTTR (average, range) |
+| :--- | :---: | :--- | :---: | :---: |
+| **OOMKilled** | `oom` | Memory limit `256Mi` → `320Mi`, rollout verified; duplicate alerts blocked (`REMEDIATION_IN_PROGRESS`, `COOLDOWN_ACTIVE`) | ~16 to 21s | 12.6s (12.4 to 12.8, 5 runs) |
+| **CrashLoopBackOff** | `crashloop` | One rolling restart; duplicate alert blocked (`REMEDIATION_IN_PROGRESS`) | ~16 to 19s | 12.5s (12.5 to 12.7, 3 runs) |
+| **CPU Saturation** | `cpu` | Replicas `2` → `3`, no restart | ~43 to 51s | 6.7s (6.5 to 7.0, 3 runs) |
+| **Latency SLO Breach** | `latency` | One rolling restart; duplicate alert blocked (`REMEDIATION_IN_PROGRESS`) | ~68 to 104s | 12.6s (12.4 to 12.7, 3 runs) |
+| **HTTP 500 Cascade** | `errors` | One rolling restart; duplicate alert blocked (`REMEDIATION_IN_PROGRESS`) | ~63 to 77s | 12.5s (12.4 to 12.7, 3 runs) |
+
+> **How MTTR was measured:** 3 to 5 runs per scenario on a single-node Kind cluster. MTTR is the controller's own time from receiving the Alertmanager webhook to a verified healthy rollout (`/api/incidents`). It does **not** include the detection time in the fourth column, which is the delay between the injection and the alert reaching the controller (Prometheus scrape and rule timing); it ranged from about 16s (OOM, crash) to about 104s (latency). For CPU saturation, "recovered" means the extra replica is ready (scale-out capacity); the pod that is burning keeps burning until its 90-second burn ends.
+
+**Watch it live** in three terminals (Bash: `bash scripts/inject-chaos.sh errors`):
+```powershell
+kubectl get pods -n production-apps -w                    # 1. pods restarting
+kubectl logs -n aegis-system deploy/aegis-controller -f   # 2. controller decisions
+.\scripts\inject-chaos.ps1 -Scenario errors               # 3. inject the failure
+```
+Keep `http://localhost:8080` open. When the alert fires, the incident stream shows the real alert and remediation times, and **RUN AI DIAGNOSTICS** shows the incident ID, MTTR, what happened, what AEGIS did, the timeline and the log evidence of that incident. Each scenario gets its own report, built from the facts the controller recorded while acting.
+
+**What to expect:**
+* **OOM:** one injection allocates 240 MiB against the 256Mi limit. The `CrashLooping` rule excludes `OOMKilled` restarts, and an Alertmanager inhibit rule also suppresses it while `OOMKilled` fires, so the controller patches the memory limit (+25%). Reset the limit with `kubectl apply -f k8s/base/app-deployment.yaml`.
+* **HTTP 500 and latency** are measured on `/api/work`, which the dashboard polls every 2 seconds, so keep the dashboard open (or run `while true; do curl -s localhost:8080/api/work >/dev/null; sleep 1; done`). The latency alert uses a 5-minute p95, so allow 2 to 3 minutes.
+* **CPU:** replicas are never scaled back down automatically (`kubectl scale deployment aegis-core -n production-apps --replicas=2` to restore).
+* **Chaos state lives in a single pod.** Requests are load-balanced across replicas, so the dashboard may show different pods' state from one refresh to the next.
+* **The breaker allows 3 remediations per 10 minutes per Deployment.** Space repeated tests apart, or it trips by design.
+
+**Bug found while testing:** the first HTTP 500 run restarted the Deployment three times in 20 seconds, because Alertmanager re-sent the same alert every ~10 seconds while the breaker was `HALF_OPEN`, and each copy counted as a new canary. The [In-Flight Guard and single-canary rule](#sliding-window-circuit-breaker-engine) fixed it: after the fix there is one restart and an MTTR of about 12.5s (all HTTP 500 runs in the table above are after the fix).
 
 ---
 
@@ -126,8 +163,11 @@ flowchart TD
 ```text
 aegis-self-healing-platform/
 ├── .github/
-│   └── workflows/
-│       └── ci.yml                 # DevSecOps CI/CD Pipeline (Quality, Security, Manifests, Builds)
+│   ├── workflows/
+│   │   └── ci.yml                 # DevSecOps CI/CD Pipeline (Quality, Security, Manifests, Builds)
+│   ├── ISSUE_TEMPLATE/
+│   │   └── bug_report.md          # Bug report template
+│   └── pull_request_template.md   # Pull request checklist
 ├── app/                           # Cloud-Native Microservice & Chaos Simulator
 │   ├── static/                    # Mission Control UI (Cockpit, Radar, Timeline)
 │   │   ├── index.html             # Real-time SRE telemetry dashboard
@@ -159,8 +199,8 @@ aegis-self-healing-platform/
 │   └── monitoring/
 │       ├── monitoring-stack.yaml  # Standalone Prometheus, Alertmanager & kube-state-metrics
 │       └── alert-rules.yaml       # 5 Production PromQL alerting rules (CrashLoop, OOM, CPU, Errors, Latency)
-├── tests/                         # Automated Unit & Integration Test Suite (20 tests)
-│   ├── test_aiops.py              # AIOps RCA engine signature & uuid4 verification
+├── tests/                         # Automated Unit & Integration Test Suite (30 tests)
+│   ├── test_aiops.py              # AIOps RCA engine: per-scenario reports, recorded facts, no false claims
 │   ├── test_app_endpoints.py      # FastAPI health, metrics, chaos auth & proxy tests
 │   ├── test_circuit_breaker.py    # Circuit breaker state transitions & HALF_OPEN canary tests
 │   ├── test_controller_webhook.py # Webhook shared-secret auth (constant-time compare) & unknown target rejection tests
@@ -181,7 +221,7 @@ aegis-self-healing-platform/
 ├── vercel.json                    # Vercel static-dashboard rewrite rules
 ├── requirements.txt               # Combined app + controller dependencies (CI)
 ├── .flake8                        # Lint configuration
-├── reports/                       # Illustrative sample post-mortems (real controller reports are written to /data in the pod)
+├── reports/                       # Placeholder folder (real controller reports are written to /data in the pod)
 ├── .gitignore                     # Git tracking exclusions
 ├── LICENSE                        # MIT License
 └── README.md                      # Platform documentation & operations manual
@@ -201,7 +241,7 @@ The `.github/workflows/ci.yml` pipeline triggers automatically on every push or 
 
 | Stage | Tooling | Scope | Security & Quality Gate |
 | :---: | :---: | :---: | :--- |
-| **1. Code Quality & Tests** | `flake8` & `pytest` | Python services & test suite | Enforces `flake8` syntax/style checks (`max-line-length 135`, extending ignore `E501,E203,W503`) and 20 `pytest` unit/integration tests |
+| **1. Code Quality & Tests** | `flake8` & `pytest` | Python services & test suite | Enforces `flake8` syntax/style checks (`max-line-length 135`, extending ignore `E501,E203,W503`) and 30 `pytest` unit/integration tests |
 | **2. Security Gate** | `Aqua Security Trivy` | Source code & dependencies | Scans the filesystem for CVEs & secrets (`exit-code: 1` on `CRITICAL`/`HIGH`). A second, report-only step (`exit-code: 0`) prints IaC/Kubernetes misconfigurations; the one known CRITICAL (AWS-0104, node egress to the NAT gateway) is intentional and annotated in `terraform/eks.tf`. Stages 1 and 3 run in one CI job, so CI has 3 jobs (quality + validation, security scan, image builds) |
 | **3. Manifest Validation** | `kubectl kustomize`, `PyYAML` & `terraform validate` | Kubernetes manifests (`k8s/`) & Terraform (`terraform/`) | `kustomize` build, YAML parse and `terraform validate` (`init -backend=false`) |
 | **4. Container Hardening** | `Docker Buildx` | Multi-stage image builds | Minimal attack surface, non-root execution (`UID 10001 / 10002`) |
@@ -241,13 +281,15 @@ Every failure archetype in AEGIS is monitored via PromQL, dispatched to the cont
 
 ### Incident Remediation Matrix
 
-| Failure Scenario | Prometheus Telemetry Signal | Autonomous Remediation Action | Example MTTR (illustrative) |
-| :--- | :--- | :--- | :---: |
-| **CrashLoopBackOff** | `increase(restarts_total[5m]) >= 1` (excluding pods whose last termination reason is `OOMKilled`) | Injects `restartedAt` annotation, triggers rolling restart | ~18s |
-| **OOMKilled** | `status_last_terminated_reason == "OOMKilled"` | Patches deployment memory limit (+25% buffer, up to `MAX_MEMORY_LIMIT_MI` default `1024Mi`) | ~24s |
-| **CPU Saturation** | `process_cpu_usage_percent > 75%` | Scales replicas by `+1` (up to `MAX_REPLICAS`, default `5`) | ~15s |
-| **HTTP 500 Cascade** | `rate(status="500") / rate(total) > 0.05` | Triggers rolling restart of the target Deployment (no traffic isolation or rollout undo) | ~12s |
-| **Latency SLO Breach** | `histogram_quantile(0.95, duration) > 1.5s` | Triggers rolling restart of the target Deployment (no traffic isolation or rollout undo) | ~16s |
+| Failure Scenario | Prometheus Telemetry Signal | Autonomous Remediation Action |
+| :--- | :--- | :--- |
+| **CrashLoopBackOff** | `increase(restarts_total[5m]) >= 1` (excluding pods whose last termination reason is `OOMKilled`) | Injects `restartedAt` annotation, triggers rolling restart |
+| **OOMKilled** | `status_last_terminated_reason == "OOMKilled"` | Patches deployment memory limit (+25% buffer, up to `MAX_MEMORY_LIMIT_MI` default `1024Mi`) |
+| **CPU Saturation** | `process_cpu_usage_percent > 75%` | Scales replicas by `+1` (up to `MAX_REPLICAS`, default `5`) |
+| **HTTP 500 Cascade** | `rate(status="500") / rate(total) > 0.05` | Triggers rolling restart of the target Deployment |
+| **Latency SLO Breach** | `histogram_quantile(0.95, duration) > 1.5s` | Triggers rolling restart of the target Deployment |
+
+Restart-based actions do not isolate traffic or undo the rollout. Measured MTTR per scenario is in [Live Proof](#-live-proof-self-healing-on-a-kind-cluster).
 
 **Controller guardrails (environment variables):** `ALLOWED_DEPLOYMENTS` (default `aegis-core`; alerts for any other Deployment are rejected), `MAX_MEMORY_LIMIT_MI` (default `1024`), `MAX_REPLICAS` (default `5`).
 
@@ -298,7 +340,10 @@ stateDiagram-v2
 
 * **Sliding Window:** Tracks remediation attempts (both successes and failures) within a `600`-second (10-minute) sliding window per deployment resource (default, configurable via `CIRCUIT_BREAKER_WINDOW_SECONDS`).
 * **Cooldown Safety Lock:** Enforces a `25`-second cooldown between successive actions to prevent race conditions (default, configurable via `CIRCUIT_BREAKER_COOLDOWN_SECONDS`).
-* **Trip Limit:** Halts execution if `>= 3` actions occur within the window (default, configurable via `CIRCUIT_BREAKER_MAX_ATTEMPTS`). State is held in controller memory.
+* **Trip Limit:** Halts execution if `>= 3` actions occur within the window (default, configurable via `CIRCUIT_BREAKER_MAX_ATTEMPTS`).
+* **In-Flight Guard:** Alertmanager re-sends a firing alert about every 10 seconds, and a remediation holds its HTTP response until recovery is verified. While a remediation for a Deployment is running, repeat alerts are rejected with `REMEDIATION_IN_PROGRESS` instead of triggering another restart.
+* **Single Canary in `HALF_OPEN`:** Once the cooldown has passed, only one canary remediation is allowed; the other alerts wait for its outcome.
+* **Cooldown After a Canary:** Even when a successful canary closes the circuit, the cooldown still applies, so a second alert for the same resource cannot trigger an extra restart right away.
 
 
 ---
@@ -339,7 +384,7 @@ Access the live production deployment running on free-tier hosting (the first re
 * **Readiness Probe Endpoint:** [`/ready`](https://aegis-self-healing-platform.onrender.com/ready)
 * **Prometheus Telemetry Scrape:** [`/metrics`](https://aegis-self-healing-platform.onrender.com/metrics)
 
-> **Note:** Chaos injection is enabled on the live Render demo (`CHAOS_ENABLED=true`) and protected by a `CHAOS_SECRET`. The dashboard shows **Unlock Controls**, and you need the demo key to use the chaos buttons (the key is shared on request). Render runs only the app, with no Kubernetes cluster or controller, so a crash there is restarted by Render itself. The full self-healing loop (alert → webhook → patch → healthy pod) runs on the local Kind cluster below. Press **Clean / Reset All** after every test.
+> **Note:** Chaos injection is enabled on the live demo (`CHAOS_ENABLED=true`) and protected by a `CHAOS_SECRET`. The dashboard shows **Unlock Controls**, and the demo key is shared on request. Render runs only the app (no Kubernetes or controller), so self-healing is shown on the local Kind cluster; see [Live Proof](#-live-proof-self-healing-on-a-kind-cluster). Press **Clean / Reset All** after every test.
 
 ---
 
@@ -400,11 +445,7 @@ kubectl get secret aegis-secrets -n production-apps -o jsonpath='{.data.CHAOS_SE
 [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((kubectl get secret aegis-secrets -n production-apps -o jsonpath='{.data.CHAOS_SECRET}')))
 ```
 
-**Demo notes (what to expect):**
-* **OOM:** one injection allocates 240 MiB against the 256Mi limit. The `CrashLooping` rule already excludes `OOMKilled` restarts, and an Alertmanager inhibit rule additionally suppresses `CrashLooping` while `OOMKilled` fires (defense in depth), so the controller patches the memory limit (+25%).
-* **HTTP 500 and latency** are measured on `/api/work`, which the dashboard polls every 2 seconds, so **keep the dashboard open** (or run `while true; do curl -s localhost:8080/api/work >/dev/null; sleep 1; done`). The latency alert uses a 5-minute p95, so allow 2-3 minutes.
-* **CPU:** the controller adds one replica. The pod that is burning keeps burning until the 90-second burn ends, and replicas are never scaled back down automatically (`kubectl scale deployment aegis-core -n production-apps --replicas=2` to restore).
-* **Chaos state lives in a single pod.** Requests are load-balanced across replicas, so the dashboard may show different pods' state from one refresh to the next.
+Expected results and tips for each scenario: [Live Proof](#-live-proof-self-healing-on-a-kind-cluster).
 
 #### 4. Clean Teardown
 ```bash
@@ -449,7 +490,7 @@ export CHAOS_SECRET="$(openssl rand -hex 24)"
 ## 🧪 Testing & Validation Commands
 
 ```bash
-# Run automated test suite (20 unit & integration tests)
+# Run automated test suite (30 unit & integration tests)
 pytest tests/ -v
 
 # Run Flake8 static analysis & style verification
@@ -480,10 +521,14 @@ curl http://localhost:5000/api/circuit-breaker
 ## ⚠️ Known Limitations
 
 * **In-Memory Circuit Breaker State:** Circuit breaker history and state (`CLOSED`, `OPEN`, `HALF_OPEN`) live in controller process memory and are not persisted across restarts or shared across replicas.
+* **Rule-Based RCA:** Root-cause analysis uses alert names and log keyword signatures. It is not a machine-learning model.
+* **Log sample comes from one pod:** The report's log evidence is read from the first pod the controller finds. Chaos and failures live in a single pod, so for HTTP 500 the sample can come from a healthy pod; the report then says so instead of inventing errors. A crashed pod is replaced by the rolling restart, so its previous-container logs and exit code can only be read before the restart.
+* **Config Drift:** The controller patches the live Deployment (for example the memory limit goes from `256Mi` to `320Mi`), so the live cluster can differ from `k8s/base/app-deployment.yaml`. Re-apply the manifest to reset it.
+* **Incident Storage:** `/data/incidents.json` lives on an `emptyDir` volume. It survives a container restart but not a pod deletion.
 * **Single Controller Replica:** Only a single `aegis-controller` replica is supported due to in-memory breaker state and local `/data/incidents.json` file storage.
 * **Scoped Unit Test Coverage:** Automated tests cover the core modules (`circuit_breaker`, `aiops_engine`, `app/main.py` endpoints, and `remediation_bot` webhook auth/allowlist) using mocked/offline Kubernetes clients, including a mocked alert-to-remediation flow (`test_e2e_remediation.py`); there is no test against a live cluster.
 * **Terraform Reference Design:** The AWS VPC/EKS/IRSA configuration is checked with `terraform validate` in CI, but has not been applied or validated end-to-end against live AWS.
-* **Free-Tier Hosting Cold Starts:** The public Vercel/Render demo may experience cold-start latency after periods of inactivity. Chaos endpoints are enabled there but require the demo key, and the Render service has no controller, so self-healing is demonstrated on the local Kind cluster.
+* **Free-Tier Hosting Cold Starts:** The public Vercel/Render demo may experience cold-start latency after periods of inactivity.
 ---
 
 ## 👤 Author & Engineering Profile

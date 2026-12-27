@@ -105,7 +105,7 @@
 
       <rect x="16" y="195" width="221" height="48" rx="6" fill="#00F2FE" opacity="0.12"/>
       <text x="126" y="215" class="card-code" text-anchor="middle" fill="#00F2FE">Memory Limits:</text>
-      <text x="126" y="233" class="card-code" text-anchor="middle" fill="#00F2FE">64Mi Baseline / 256Mi Max</text>
+      <text x="126" y="233" class="card-code" text-anchor="middle" fill="#00F2FE">64Mi Request / 256Mi Limit</text>
     </g>
 
     <!-- Pod Replica 2 -->
@@ -129,8 +129,8 @@
       <text x="86" y="168" class="card-txt">OOM, Crash, CPU Burn</text>
 
       <rect x="16" y="195" width="221" height="48" rx="6" fill="#38bdf8" opacity="0.12"/>
-      <text x="126" y="215" class="card-code" text-anchor="middle" fill="#38bdf8">Cluster HA Status:</text>
-      <text x="126" y="233" class="card-code" text-anchor="middle" fill="#38bdf8">Quorum Online (2/2 Ready)</text>
+      <text x="126" y="215" class="card-code" text-anchor="middle" fill="#38bdf8">Replicas:</text>
+      <text x="126" y="233" class="card-code" text-anchor="middle" fill="#38bdf8">2/2 Pods Ready</text>
     </g>
   </g>
 
@@ -174,7 +174,7 @@
       <text x="16" y="74" class="card-txt">• Max 3 remediation actions / 10-min window</text>
       <text x="16" y="96" class="card-txt">• 25-second cooldown safety lock</text>
       <rect x="16" y="108" width="307" height="24" rx="4" fill="#10B981" opacity="0.15"/>
-      <text x="169" y="125" class="card-code" text-anchor="middle" fill="#34d399">State: CLOSED (Safe) ➔ TRIPPED (Halt)</text>
+      <text x="169" y="125" class="card-code" text-anchor="middle" fill="#34d399">State: CLOSED (Safe) ➔ OPEN (Halt)</text>
     </g>
 
     <!-- K8s Patcher & Verifier -->
@@ -223,11 +223,11 @@
       <line x1="14" y1="58" x2="233" y2="58" stroke="#1e293b" stroke-width="1"/>
       <text x="14" y="82" class="card-txt">• Fetches container logs</text>
       <text x="14" y="106" class="card-txt">• Signature-based root cause</text>
-      <text x="14" y="130" class="card-txt">• Millisecond event timeline</text>
+      <text x="14" y="130" class="card-txt">• Real event timeline</text>
       <text x="14" y="154" class="card-txt">• Markdown post-mortem</text>
       <rect x="14" y="174" width="219" height="42" rx="6" fill="#8B5CF6" opacity="0.15"/>
       <text x="123" y="196" class="card-code" text-anchor="middle" fill="#c084fc">Output Post-Mortem:</text>
-      <text x="123" y="210" class="card-code" text-anchor="middle" fill="#c084fc">#INC-4921 Resolved</text>
+      <text x="123" y="210" class="card-code" text-anchor="middle" fill="#c084fc">#INC-&lt;id&gt; + MTTR</text>
     </g>
 
     <!-- Telemetry Radar & MTTR Gauge -->
@@ -239,7 +239,7 @@
       <text x="14" y="84" class="card-txt">Resident Memory:</text>
       <text x="14" y="104" class="card-code" fill="#00F2FE">142.5 MB RSS</text>
       <text x="14" y="130" class="card-txt">CPU Utilization: <tspan class="card-code" fill="#00F2FE">14.2%</tspan></text>
-      <text x="14" y="156" class="card-txt">MTTR: <tspan class="card-code" fill="#10B981">Tracked Live (Local Tests)</tspan></text>
+      <text x="14" y="156" class="card-txt">MTTR: <tspan class="card-code" fill="#10B981">Live (from controller)</tspan></text>
       <rect x="14" y="172" width="219" height="28" rx="5" fill="#00F2FE" opacity="0.1"/>
       <text x="123" y="190" class="card-code" text-anchor="middle" fill="#00F2FE">Autonomous Loop Active</text>
     </g>
