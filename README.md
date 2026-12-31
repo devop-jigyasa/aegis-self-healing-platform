@@ -3,7 +3,7 @@
 # ⚡ AEGIS Self-Healing Platform
 ### **Autonomous Kubernetes SRE, Closed-Loop Incident Remediation & AIOps Telemetry Engine**
 
-[![Live Cloud Demo](https://img.shields.io/badge/Live_Demo-Vercel-566D53?style=for-the-badge&logo=vercel&logoColor=white)](https://aegis-self-healing-platform-static.vercel.app/)
+[![Live Cloud Demo](https://img.shields.io/badge/Live_Dashboard-Vercel-566D53?style=for-the-badge&logo=vercel&logoColor=white)](https://aegis-self-healing-platform-static.vercel.app/)
 [![Backend API Status](https://img.shields.io/badge/API_Engine-Render-346170?style=for-the-badge&logo=render&logoColor=white)](https://aegis-self-healing-platform.onrender.com/healthz)
 [![GitHub Repository](https://img.shields.io/badge/GitHub_Repo-aegis--self--healing--platform-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/devop-jigyasa/aegis-self-healing-platform)
 
@@ -19,12 +19,15 @@
 
 <br/>
 
-**[🌐 Live Cloud Deployment](https://aegis-self-healing-platform.onrender.com)** • 
+**[🎥 Demo Video](https://youtu.be/vEY4h2ner58)** • 
+**[🌐 Live Dashboard (app only)](https://aegis-self-healing-platform.onrender.com)** • 
 **[🩺 Health Probe Endpoint](https://aegis-self-healing-platform.onrender.com/healthz)** • 
 **[🏗️ Architecture Blueprint](#-system-architecture)** • 
 **[⚡ Closed-Loop Remediation](#-autonomous-incident-remediation-engine)** • 
 **[🛡️ DevSecOps Pipeline](#-devsecops-cicd-pipeline)** • 
 **[🚀 Local Quickstart](#-quickstart-guide)**
+
+<sub>The hosted dashboard runs only the app. Self-healing runs on a local Kind cluster: see the demo video and [Live Proof](#-live-proof-self-healing-on-a-kind-cluster).</sub>
 
 ---
 
@@ -68,9 +71,7 @@ In standard production environments, native container restarts are blind:
 
 The full loop (alert → webhook → patch → verified recovery) runs on the local Kind cluster. The Vercel/Render demo has only the app and dashboard, with no Kubernetes or controller, so it cannot show healing. Setup steps are in [Quickstart, Option 2](#option-2-local-kubernetes-cluster-full-stack).
 
-<!-- DEMO VIDEO: when the video is ready, replace this whole comment with the next line (keep it on one line):
-**🎥 Demo video:** [Watch the 1-minute self-healing demo](PASTE_VIDEO_LINK_HERE)
--->
+**🎥 Demo video:** [Watch the 2-minute self-healing demo (OOM and CrashLoopBackOff)](https://youtu.be/vEY4h2ner58)
 
 | Scenario | Inject | What AEGIS did (from controller logs) | Detection (inject → alert) | Measured MTTR (average, range) |
 | :--- | :---: | :--- | :---: | :---: |
@@ -81,6 +82,14 @@ The full loop (alert → webhook → patch → verified recovery) runs on the lo
 | **HTTP 500 Cascade** | `errors` | One rolling restart; duplicate alert blocked (`REMEDIATION_IN_PROGRESS`) | ~63 to 77s | 12.5s (12.4 to 12.7, 3 runs) |
 
 > **How MTTR was measured:** 3 to 5 runs per scenario on a single-node Kind cluster. MTTR is the controller's own time from receiving the Alertmanager webhook to a verified healthy rollout (`/api/incidents`). It does **not** include the detection time in the fourth column, which is the delay between the injection and the alert reaching the controller (Prometheus scrape and rule timing); it ranged from about 16s (OOM, crash) to about 104s (latency). For CPU saturation, "recovered" means the extra replica is ready (scale-out capacity); the pod that is burning keeps burning until its 90-second burn ends.
+
+**One real run (OOM, local Kind cluster):**
+
+![Dashboard after the OOM injection: alert, remediation and MTTR in the incident stream](docs/images/live-proof-dashboard.png)
+
+![AIOps report for the incident: what happened and what AEGIS did](docs/images/live-proof-report.png)
+
+![Controller log: alert received, memory limit raised from 256Mi to 320Mi, duplicate alerts blocked, rollout verified](docs/images/live-proof-logs.png)
 
 **Watch it live** in three terminals (Bash: `bash scripts/inject-chaos.sh errors`):
 ```powershell
